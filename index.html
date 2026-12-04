@@ -103,7 +103,7 @@ tr.sec-t+tr.sec-h td{border-top:16px solid var(--card)}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);font-weight:500}.stack td:empty{display:none}.stack tr.dedit td{padding-inline-start:0}.stack tr.dedit td::before{display:none}.stack tr.tot{border-top:1px solid var(--ink)}.stack tr.tot td{border:0}}
 footer{color:var(--mute);font-size:13px;text-align:center;padding:0 16px calc(30px + env(safe-area-inset-bottom))}
 .narrow-only{display:none}
-.c12{display:none}.grid12{font-size:13px}.grid12 td,.grid12 th{padding-left:5px;padding-right:5px}
+.c12{display:none}.ann td:first-child{padding-inline-start:10px!important;font-weight:500}.ann td:first-child::before{display:none}.ann tr.sec-h td{padding-inline-start:12px!important}.grid12{font-size:13px}.grid12 td,.grid12 th{padding-left:5px;padding-right:5px}
 @media (pointer:coarse){input,select,select.mini,.pick select{font-size:16px}}
 @media(max-width:1000px){.g12{display:none}.c12{display:block}
  .stack-lg{min-width:0!important;table-layout:auto!important}.stack-lg colgroup{display:none}.stack-lg thead{display:none}
@@ -416,11 +416,11 @@ V.annual=()=>{
       return `<tr class="sec" style="--c:${col}"><td>${esc(x.name)}</td><td class="n${bud==="budget"&&a>num(x.budget)&&a>0?" neg":""}">${$(a)}</td><td class="n"><b>${$(t)}</b></td><td class="n">${$(b)}</td><td class="n">${sign(good==="under"?b-t:t-b)}</td></tr>`}).join("")}
     <tr class="tot sec-t" style="--c:${col}"><td>Total ${label.toLowerCase()}</td><td class="n">${$(mt)}</td><td class="n">${$(yt)}</td><td class="n">${$(yb)}</td><td class="n">${$(good==="under"?yb-yt:yt-yb)}</td></tr>`};
   const compact=`<div class="c12"><p class="hint">Showing ${MONTHS[M-1]} plus the year so far. Pick another month at the top, or use a wider screen to see all 12 months side by side.</p>
-    <table class="stack"><thead><tr><th>Category</th><th class="n">${MAB[M-1]}</th><th class="n">Year total</th><th class="n">Budget</th><th class="n">Variance</th></tr></thead><tbody>
+    <table class="stack ann"><thead><tr><th></th><th class="n">${MAB[M-1]}</th><th class="n">Year total</th><th class="n">Budget</th><th class="n">Variance</th></tr></thead><tbody>
     ${csec("Income",S.income,"amount","over","#6366f1")}${csec("Expenses",S.expenses,"budget","under","#f59e0b")}${csec("Savings",S.savings,"contrib","over","#a855f7")}
     <tr class="tot"><td>Net left over</td><td class="n">${sign(left[M-1])}</td><td class="n">${sign(sum(left))}</td><td></td><td></td></tr></tbody></table></div>`;
   return `<div class="card"><h2>${S.year} at a glance</h2><p class="hint">Budget column covers the months you track (${MONTHS[S.start-1]}–December). Red month cells = over that category's monthly budget.</p>
-  ${compact}<div class="scroll g12"><table class="grid12" style="min-width:940px"><thead><tr><th>Category</th>${MAB.map(m=>`<th class="n">${m}</th>`).join("")}<th class="n">Total</th><th class="n">Budget</th><th class="n">Variance</th></tr></thead><tbody>
+  ${compact}<div class="scroll g12"><table class="grid12" style="min-width:940px"><thead><tr><th></th>${MAB.map(m=>`<th class="n">${m}</th>`).join("")}<th class="n">Total</th><th class="n">Budget</th><th class="n">Variance</th></tr></thead><tbody>
   ${sec("Income",S.income,"amount","over","#6366f1")}${sec("Expenses",S.expenses,"budget","under","#f59e0b")}${sec("Savings",S.savings,"contrib","over","#a855f7")}
   <tr class="tot" style="--x:0"><td>Net left over</td>${left.map(v=>`<td class="n">${sign(v)}</td>`).join("")}<td class="n">${sign(sum(left))}</td><td></td><td></td></tr></tbody></table></div></div>
   <div class="grid2">${pie("Year-to-date spending by group",S.groups.map(g=>({label:g,value:actGroup(g,0)})))}${pie("Year plan by group (monthly × months tracked)",S.groups.map(g=>({label:g,value:planGroup(g)*T})))}</div>`};
