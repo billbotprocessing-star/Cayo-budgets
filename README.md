@@ -25,7 +25,7 @@ The app has these tabs:
 
 ### Accounts and sync (Supabase)
 
-- Sign in with an email link (or 6-digit code). Each person's budget is stored in the Supabase table `public.budgets`, one row per user per year. Row-level security means people can only read or change their own row.
+- Sign in with **Google** or an email link (or 6-digit code). Google needs the provider switched on in Supabase (Authentication → Sign In / Providers → Google) with a Google Cloud OAuth client whose redirect URI is `https://etstlrbcsodcvsfshafr.supabase.co/auth/v1/callback`. Each person's budget is stored in the Supabase table `public.budgets`, one row per user per year. Row-level security means people can only read or change their own row.
 - Every change autosaves; the header shows **☁ Saved**. Other devices pick up changes when the app is reopened.
 - Signing in for the first time uploads whatever was already in that browser. If both the account and the device have different budgets, the app asks which to keep.
 - **Use without an account** keeps everything in that browser only (`localStorage`).
