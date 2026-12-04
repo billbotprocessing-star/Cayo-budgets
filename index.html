@@ -90,6 +90,7 @@ tr.over td{color:var(--neg);background:color-mix(in srgb,var(--neg) 6%,var(--car
 select.mini{display:block;min-height:32px;font-size:13px;padding:2px 6px;margin-top:4px;max-width:220px}
 .dedit td{background:var(--soft)}.dform{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .dform label{font-size:13px;color:var(--mute);display:grid;gap:4px}.btn[disabled]{opacity:.4;cursor:default}
+.pay{display:inline-grid;grid-template-columns:72px auto;align-items:center;gap:8px;white-space:nowrap}.pay .tag{justify-self:start}
 @media(max-width:760px){.form{grid-template-columns:1fr 1fr}.form .wide{grid-column:1/-1}.pie{grid-template-columns:1fr}.pie svg{max-width:200px;margin:auto}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);font-weight:500}.stack td:empty{display:none}.stack tr.dedit td{padding-inline-start:0}.stack tr.dedit td::before{display:none}.stack tr.tot{border-top:1px solid var(--ink)}.stack tr.tot td{border:0}}
 footer{color:var(--mute);font-size:13px;text-align:center;padding:0 16px 30px}
@@ -495,7 +496,7 @@ function paceMonths(d){const B=debtNow(d),P=num(d.min)+num(d.extra),r=num(d.apr)
 function payoffCell(d){if(!debtNow(d))return`<b class="pos">Paid off</b>`;
   const n=paceMonths(d),date=n===Infinity?"Never":(()=>{const t=new Date();t.setMonth(t.getMonth()+n);return t.toLocaleDateString("en-US",{month:"short",year:"numeric"})})();
   const track=d.payoff?(n<=monthsTo(d.payoff)?`<span class="tag" style="--c:var(--pos)">On track</span>`:`<span class="tag" style="--c:var(--neg)">Off track</span>`):"";
-  return `<b>${esc(date)}</b> ${track}`}
+  return `<span class="pay"><b>${esc(date)}</b>${track}</span>`}
 const debtOpts=sel=>`<option value="">Not linked to a debt</option>`+S.debts.filter(d=>d.name).map(d=>`<option value="${esc(d.id)}" ${d.id===sel?"selected":""}>${esc(d.name)}</option>`).join("");
 
 V.debt=()=>{
