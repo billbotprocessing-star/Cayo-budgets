@@ -492,15 +492,10 @@ const monthsTo=ym=>{const [y,m]=String(ym).split("-").map(Number);const t=new Da
 const ymLabel=ym=>{const [y,m]=String(ym).split("-").map(Number);return new Date(y,m-1,1).toLocaleDateString("en-US",{month:"short",year:"numeric"})};
 function paceMonths(d){const B=debtNow(d),P=num(d.min)+num(d.extra),r=num(d.apr)/100/12;
   if(!B)return 0;if(!P||(r&&P<=B*r))return Infinity;return r?Math.ceil(-Math.log(1-r*B/P)/Math.log(1+r)):Math.ceil(B/P)}
-function payoffCell(d){const B=debtNow(d);if(!B)return`<b class="pos">Paid off</b>`;
-  const n=paceMonths(d),r=num(d.apr)/100/12;
-  const pace=n===Infinity?`<span class="neg">Never at this payment</span>`:(()=>{const t=new Date();t.setMonth(t.getMonth()+n);return `<b>${esc(t.toLocaleDateString("en-US",{month:"short",year:"numeric"}))}</b>`})();
-  let tgt="";
-  if(d.payoff){const m=monthsTo(d.payoff);
-    if(m<=0)tgt=`Target ${esc(ymLabel(d.payoff))} · <span class="neg">target has passed</span>`;
-    else{const need=r?B*r/(1-Math.pow(1+r,-m)):B/m,P=num(d.min)+num(d.extra);
-      tgt=`Target ${esc(ymLabel(d.payoff))} · `+(n<=m?`<span class="pos">on track</span>`:`<span class="neg">${n===Infinity?"off track":(n-m)+" mo late"}</span> · pay ${esc($(Math.ceil(need)))}/mo to hit it`)}}
-  return `<div>At this pace: ${pace}</div>${tgt?`<div class="hint" style="margin:2px 0 0;font-size:12px">${tgt}</div>`:""}`}
+function payoffCell(d){if(!debtNow(d))return`<b class="pos">Paid off</b>`;
+  const n=paceMonths(d),date=n===Infinity?"Never":(()=>{const t=new Date();t.setMonth(t.getMonth()+n);return t.toLocaleDateString("en-US",{month:"short",year:"numeric"})})();
+  const track=d.payoff?(n<=monthsTo(d.payoff)?`<span class="tag" style="--c:var(--pos)">On track</span>`:`<span class="tag" style="--c:var(--neg)">Off track</span>`):"";
+  return `<b>${esc(date)}</b> ${track}`}
 const debtOpts=sel=>`<option value="">Not linked to a debt</option>`+S.debts.filter(d=>d.name).map(d=>`<option value="${esc(d.id)}" ${d.id===sel?"selected":""}>${esc(d.name)}</option>`).join("");
 
 V.debt=()=>{
@@ -527,7 +522,7 @@ V.debt=()=>{
   <div class="tile" style="--c:var(--pos)"><small>Paid off so far</small><b>${esc($(paid))}</b><small>from linked payments</small></div>
   <div class="tile" style="--c:var(--warn)"><small>Interest this month</small><b>${esc($(ti))}</b><small>estimated</small></div></div>
   <div class="card"><div class="row"><h2>Debt tracker</h2><button class="btn small" data-add="debts" ${DEBT_EDIT?"disabled":""}>+ Add debt</button></div>
-  <p class="hint">Link a payment to a debt on the Transactions tab and its balance goes down on its own. Interest = balance now × APR ÷ 12. "At this pace" assumes the same payment every month; if you set a target date, you'll see whether you're on track and the payment that would hit it.</p>
+  <p class="hint">Link a payment to a debt on the Transactions tab and its balance goes down on its own. Interest = balance now × APR ÷ 12. Payoff date assumes the same payment every month. On track means it's paid off by your target date.</p>
   ${d.length||DEBT_EDIT?`<div class="scroll"><table class="stack" style="min-width:900px"><thead><tr><th>Debt</th><th class="n">Starting balance</th><th class="n">Paid since</th><th class="n">Balance now</th><th class="n">APR</th><th class="n">Monthly payment</th><th class="n">Interest / mo</th><th>Payoff</th><th></th></tr></thead><tbody>${rows}
   ${d.length?`<tr class="tot"><td>Total</td><td class="n">${$2(start)}</td><td class="n">${$2(paid)}</td><td class="n">${$2(owed)}</td><td></td><td class="n">${$2(sum(d.map(x=>num(x.min)+num(x.extra))))}</td><td class="n">${$2(ti)}</td><td></td><td></td></tr>`:""}</tbody></table></div>`
   :`<p class="empty">No debts added. Lucky you, or tap “Add debt”.</p>`}</div>
