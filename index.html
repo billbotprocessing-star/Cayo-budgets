@@ -90,6 +90,8 @@ tr.over td{color:var(--neg);background:color-mix(in srgb,var(--neg) 6%,var(--car
 select.mini{display:block;min-height:32px;font-size:13px;padding:2px 6px;margin-top:4px;max-width:220px}
 .dedit td{background:var(--soft)}.dform{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .dform label{font-size:13px;color:var(--mute);display:grid;gap:4px}.btn[disabled]{opacity:.4;cursor:default}
+.card.editing{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 12%,transparent)}
+.chips{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px}.chips span{display:inline-flex;align-items:center}
 .pay{display:inline-grid;grid-template-columns:72px auto;align-items:center;gap:8px;white-space:nowrap}.pay .tag{justify-self:start}
 @media(max-width:760px){.form{grid-template-columns:1fr 1fr}.form .wide{grid-column:1/-1}.pie{grid-template-columns:1fr}.pie svg{max-width:200px;margin:auto}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);font-weight:500}.stack td:empty{display:none}.stack tr.dedit td{padding-inline-start:0}.stack tr.dedit td::before{display:none}.stack tr.tot{border-top:1px solid var(--ink)}.stack tr.tot td{border:0}}
@@ -386,30 +388,10 @@ V.savings=()=>{
   <tr class="tot"><td>Total</td><td class="n">${$(T("end"))}</td><td class="n">${$(T("actual"))}</td><td class="n">${$(T("plan"))}</td><td class="n">${$(T("actual")-T("plan"))}</td></tr></tbody></table></div>
   ${pie("Where my savings live (projected year-end)",rows.map(r=>({label:r.x.name,value:r.end})))}</div>`};
 
-V.setup=()=>{
-  const inp=(k,v,type="text",ph="")=>`<input data-k="${k}" type="${type}" ${type==="number"?'step="0.01" inputmode="decimal"':""} value="${esc(v??"")}" placeholder="${esc(ph)}">`;
-  const gsel=(k,v)=>`<select data-k="${k}"><option value=""></option>${S.groups.map(g=>`<option ${g===v?"selected":""}>${esc(g)}</option>`).join("")}</select>`;
-  return `<div class="card"><h2>Budget setup</h2><p class="hint">Fill this in once. Everything else updates from here. Renaming a category also renames it on past transactions.</p>
-  <div class="grid2"><label>Budget year ${inp("year",S.year,"number")}</label><label>Start tracking in <select data-k="start">${MONTHS.map((m,i)=>`<option value="${i+1}" ${i+1===S.start?"selected":""}>${m}</option>`).join("")}</select></label></div></div>
-  <div class="card" style="--th:var(--teal)"><div class="row"><h3>Income (monthly, take-home)</h3><button class="btn small" data-add="income">+ Add</button></div>
-  <table class="edit"><thead><tr><th>Source</th><th class="n">Monthly amount</th><th></th></tr></thead><tbody>
-  ${S.income.map((x,i)=>`<tr><td>${inp(`income.${i}.name`,x.name)}</td><td>${inp(`income.${i}.amount`,x.amount,"number","0.00")}</td><td><button class="x" data-rm="income.${i}" aria-label="Remove">×</button></td></tr>`).join("")}
-  <tr class="tot"><td>Total</td><td class="n">${$2(planInc())}</td><td></td></tr></tbody></table></div>
-  <div class="card" style="--th:var(--coral)"><div class="row"><h3>Expense categories</h3><button class="btn small" data-add="expenses">+ Add</button></div>
-  <div class="scroll"><table class="edit" style="min-width:520px"><thead><tr><th>Category</th><th>Group</th><th class="n">Monthly budget</th><th></th></tr></thead><tbody>
-  ${S.expenses.map((x,i)=>`<tr><td>${inp(`expenses.${i}.name`,x.name)}</td><td>${gsel(`expenses.${i}.group`,x.group)}</td><td>${inp(`expenses.${i}.budget`,x.budget,"number","0.00")}</td><td><button class="x" data-rm="expenses.${i}" aria-label="Remove">×</button></td></tr>`).join("")}
-  <tr class="tot"><td>Total</td><td></td><td class="n">${$2(planExp())}</td><td></td></tr></tbody></table></div></div>
-  <div class="card" style="--th:var(--lav)"><div class="row"><h3>Savings & investment accounts</h3><button class="btn small" data-add="savings">+ Add</button></div>
-  <div class="scroll"><table class="edit" style="min-width:600px"><thead><tr><th>Account</th><th class="n">Balance at start</th><th class="n">Monthly deposit</th><th class="n">Yearly return %</th><th></th></tr></thead><tbody>
-  ${S.savings.map((x,i)=>`<tr><td>${inp(`savings.${i}.name`,x.name)}</td><td>${inp(`savings.${i}.balance`,x.balance,"number","0.00")}</td><td>${inp(`savings.${i}.contrib`,x.contrib,"number","0.00")}</td><td>${inp(`savings.${i}.ret`,x.ret,"number","optional")}</td><td><button class="x" data-rm="savings.${i}" aria-label="Remove">×</button></td></tr>`).join("")}
-  <tr class="tot"><td>Total</td><td class="n">${$2(sum(S.savings.map(x=>x.balance)))}</td><td class="n">${$2(planSav())}</td><td></td><td></td></tr></tbody></table></div></div>
-  <div class="card" style="--th:var(--plum)"><div class="row"><h3>Spending groups (pie slices)</h3><button class="btn small" data-add="groups">+ Add</button></div>
-  <table class="edit"><tbody>${S.groups.map((g,i)=>`<tr><td style="width:24px"><i style="display:block;width:14px;height:14px;border-radius:4px;background:${PAL[i%PAL.length]}"></i></td><td>${inp(`groups.${i}`,g)}</td><td style="width:44px"><button class="x" data-rm="groups.${i}" aria-label="Remove">×</button></td></tr>`).join("")}</tbody></table></div>
-  <div class="card"><h3>Your data</h3><p class="hint">${USER?`Signed in as <b>${esc(USER.email)}</b>. Every change saves to your account automatically.`:`Not signed in: this budget lives only in this browser. <button class="linkbtn" id="gosign">Sign in to sync it</button>`}</p><p class="hint">Back up to a file, restore it on another device, or start fresh.</p>
+function dataCard(){return `<div class="card"><h3>Your data</h3><p class="hint">${USER?`Signed in as <b>${esc(USER.email)}</b>. Every change saves to your account automatically.`:`Not signed in: this budget lives only in this browser. <button class="linkbtn" id="gosign">Sign in to sync it</button>`}</p><p class="hint">Back up to a file, restore it on another device, or start fresh.</p>
   <div class="row" style="justify-content:flex-start"><button class="btn" id="bk">Back up (.json)</button><button class="btn ghost" id="csv">Export transactions (.csv)</button>
   <label class="btn ghost" style="display:inline-flex;align-items:center">Restore backup<input id="rs" type="file" accept=".json,application/json" hidden></label>
-  <button class="btn ghost" id="cp">Copy backup text</button><button class="btn ghost" id="reset" style="color:var(--red)">Clear everything</button></div><p id="dmsg" class="hint"></p></div>`};
-
+  <button class="btn ghost" id="cp">Copy backup text</button><button class="btn ghost" id="reset" style="color:var(--red)">Clear everything</button></div><p id="dmsg" class="hint"></p></div>`}
 // ---------- render + events
 const view=document.getElementById("view"),msel=document.getElementById("month");
 msel.innerHTML=MONTHS.map((m,i)=>`<option value="${i+1}">${m}</option>`).join("");
@@ -547,6 +529,63 @@ view.addEventListener("change",e=>{const el=e.target;
 view.addEventListener("input",e=>{if(e.target.id==="tdesc")syncDebtField(true)});
 function syncDebtField(fromDesc){const w=document.getElementById("tdebtW");if(!w)return;const show=isDebtCat(document.getElementById("tcat").value)&&S.debts.some(d=>d.name);
   w.hidden=!show;const s=document.getElementById("tdebt");if(show&&(!s.value||fromDesc)){const m=matchDebt(document.getElementById("tdesc").value);if(m)s.value=m}}
+
+let SE=null,SD=null; // section being edited + its draft copy
+const SET_SECS={income:"Income (monthly, take-home)",expenses:"Expense categories",savings:"Savings & investment accounts",groups:"Spending groups (pie slices)"};
+function setupHead(sec,title){const on=SE===sec;
+  return `<div class="row"><h3>${esc(title)}</h3><span class="row" style="margin:0">${on?`<button class="btn ghost small" data-scancel="1">Cancel</button><button class="btn small" data-ssave="1">Save</button>`:`<button class="btn ghost small" data-sedit="${sec}" ${SE?"disabled":""}>Edit</button>`}</span></div>`}
+V.setup=()=>{
+  const di=(k,v,type="text",ph="")=>`<input data-sd="${k}" type="${type}" ${type==="number"?'step="0.01" inputmode="decimal"':""} value="${esc(v??"")}" placeholder="${esc(ph)}">`;
+  const rm=i=>`<td style="width:44px"><button class="x" data-srm="${i}" aria-label="Remove">×</button></td>`;
+  const addBtn=`<button class="btn ghost small" data-sadd="1" style="margin-top:10px">+ Add row</button>`;
+  const editing=sec=>SE===sec?`<p class="hint">Make your changes, then press <b>Save</b>. Renaming a category also renames it on past transactions.</p>`:"";
+  // general
+  const gen=SE==="general"?`<div class="grid2"><label>Budget year ${di("year",SD.year,"number")}</label><label>Start tracking in <select data-sd="start">${MONTHS.map((m,i)=>`<option value="${i+1}" ${i+1===+SD.start?"selected":""}>${m}</option>`).join("")}</select></label></div>`
+    :`<table><tbody><tr><td>Budget year</td><td class="n"><b>${esc(S.year)}</b></td></tr><tr><td>Start tracking in</td><td class="n"><b>${MONTHS[S.start-1]}</b></td></tr></tbody></table>`;
+  // income
+  const inc=SE==="income"?`<table class="edit"><thead><tr><th>Source</th><th class="n">Monthly amount</th><th></th></tr></thead><tbody>${SD.map((x,i)=>`<tr><td>${di(i+".name",x.name)}</td><td>${di(i+".amount",x.amount,"number","0.00")}</td>${rm(i)}</tr>`).join("")}</tbody></table>${addBtn}`
+    :`<table class="stack"><thead><tr><th>Source</th><th class="n">Monthly amount</th></tr></thead><tbody>${named(S.income).map(x=>`<tr><td>${esc(x.name)}</td><td class="n">${$2(x.amount)}</td></tr>`).join("")||`<tr><td colspan="2" class="empty">No income yet. Press Edit to add it.</td></tr>`}<tr class="tot"><td>Total</td><td class="n">${$2(planInc())}</td></tr></tbody></table>`;
+  // expenses
+  const gsel=(i,v)=>`<select data-sd="${i}.group"><option value=""></option>${S.groups.map(g=>`<option ${g===v?"selected":""}>${esc(g)}</option>`).join("")}</select>`;
+  const exp=SE==="expenses"?`<div class="scroll"><table class="edit" style="min-width:520px"><thead><tr><th>Category</th><th>Group</th><th class="n">Monthly budget</th><th></th></tr></thead><tbody>${SD.map((x,i)=>`<tr><td>${di(i+".name",x.name)}</td><td>${gsel(i,x.group)}</td><td>${di(i+".budget",x.budget,"number","0.00")}</td>${rm(i)}</tr>`).join("")}</tbody></table></div>${addBtn}`
+    :`<table class="stack"><thead><tr><th>Category</th><th>Group</th><th class="n">Monthly budget</th></tr></thead><tbody>${named(S.expenses).map(x=>`<tr><td>${esc(x.name)}</td><td><span class="hint" style="margin:0">${esc(x.group||"–")}</span></td><td class="n">${$2(x.budget)}</td></tr>`).join("")}<tr class="tot"><td>Total</td><td></td><td class="n">${$2(planExp())}</td></tr></tbody></table>`;
+  // savings
+  const sav=SE==="savings"?`<div class="scroll"><table class="edit" style="min-width:600px"><thead><tr><th>Account</th><th class="n">Balance at start</th><th class="n">Monthly deposit</th><th class="n">Yearly return %</th><th></th></tr></thead><tbody>${SD.map((x,i)=>`<tr><td>${di(i+".name",x.name)}</td><td>${di(i+".balance",x.balance,"number","0.00")}</td><td>${di(i+".contrib",x.contrib,"number","0.00")}</td><td>${di(i+".ret",x.ret,"number","optional")}</td>${rm(i)}</tr>`).join("")}</tbody></table></div>${addBtn}`
+    :`<table class="stack"><thead><tr><th>Account</th><th class="n">Balance at start</th><th class="n">Monthly deposit</th><th class="n">Yearly return</th></tr></thead><tbody>${named(S.savings).map(x=>`<tr><td>${esc(x.name)}</td><td class="n">${$2(x.balance)}</td><td class="n">${$2(x.contrib)}</td><td class="n">${x.ret==null||x.ret===""?"–":esc(num(x.ret))+"%"}</td></tr>`).join("")||`<tr><td colspan="4" class="empty">No accounts yet. Press Edit to add one.</td></tr>`}<tr class="tot"><td>Total</td><td class="n">${$2(sum(S.savings.map(x=>x.balance)))}</td><td class="n">${$2(planSav())}</td><td></td></tr></tbody></table>`;
+  // groups
+  const dot=i=>`<i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${PAL[i%PAL.length]};margin-right:10px"></i>`;
+  const grp=SE==="groups"?`<table class="edit"><tbody>${SD.map((g,i)=>`<tr><td style="width:24px">${dot(i)}</td><td>${di(i+".v",g.v)}</td>${rm(i)}</tr>`).join("")}</tbody></table>${addBtn}`
+    :`<div class="chips">${S.groups.map((g,i)=>`<span>${dot(i)}${esc(g)}</span>`).join("")}</div>`;
+  const card=(sec,title,body,extra="")=>`<div class="card${SE===sec?" editing":""}">${setupHead(sec,title)}${editing(sec)}${extra}${body}</div>`;
+  return `<div class="card${SE==="general"?" editing":""}">${setupHead("general","Budget setup")}<p class="hint">Fill this in once and everything else updates from here.</p>${gen}</div>
+  ${card("income",SET_SECS.income,inc)}${card("expenses",SET_SECS.expenses,exp)}${card("savings",SET_SECS.savings,sav)}${card("groups",SET_SECS.groups,grp)}
+  ${dataCard()}`};
+
+function startEdit(sec){SE=sec;
+  SD=sec==="general"?{year:S.year,start:S.start}:sec==="groups"?S.groups.map((v,i)=>({v,k:i})):S[sec].map((x,i)=>({...x,__k:i}))}
+function commitEdit(){
+  if(SE==="general"){S.year=Number(SD.year)||S.year;S.start=Math.min(12,Math.max(1,Number(SD.start)||1))}
+  else if(SE==="groups"){const rows=SD.map(r=>({...r,v:String(r.v||"").trim()})).filter(r=>r.v);
+    rows.forEach(r=>{const old=S.groups[r.k];if(r.k!=null&&old&&old!==r.v)S.expenses.forEach(x=>{if(x.group===old)x.group=r.v})});
+    S.groups=rows.map(r=>r.v)}
+  else{const rows=SD.map(r=>({...r,name:String(r.name||"").trim()})).filter(r=>r.name||Object.keys(r).some(k=>!["name","__k","group"].includes(k)&&r[k]!=null&&r[k]!==""));
+    rows.forEach(r=>{const old=r.__k!=null&&S[SE][r.__k]?S[SE][r.__k].name:"";
+      if(old&&r.name&&old!==r.name){S.tx.forEach(t=>{if(t.cat===old)t.cat=r.name});for(const k in S.rules)if(S.rules[k]===old)S.rules[k]=r.name}
+      delete r.__k});
+    S[SE]=rows}
+  SE=null;SD=null;save();render()}
+view.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.sedit){startEdit(b.dataset.sedit);render();return}
+  if(b.dataset.scancel){SE=null;SD=null;render();return}
+  if(b.dataset.ssave){commitEdit();return}
+  if(b.dataset.sadd&&SD){SD.push(SE==="groups"?{v:""}:SE==="income"?{name:"",amount:null}:SE==="expenses"?{name:"",group:"",budget:null}:{name:"",balance:null,contrib:null,ret:null});render();
+    const ins=view.querySelectorAll('.editing tr:last-child input');ins[0]&&ins[0].focus();return}
+  if(b.dataset.srm!=null&&SD){SD.splice(+b.dataset.srm,1);render();return}});
+const setDraft=el=>{const k=el.dataset.sd;if(!k||!SD)return;let v=el.value;if(el.type==="number")v=v===""?null:Number(v);
+  if(SE==="general"){SD[k]=v;return}const [i,f]=k.split(".");SD[+i][f]=v};
+view.addEventListener("input",e=>setDraft(e.target));
+view.addEventListener("change",e=>setDraft(e.target));
+addEventListener("beforeunload",e=>{if(SE||DEBT_EDIT){e.preventDefault();e.returnValue=""}});
 
 // ---------- cloud sync (Supabase): sign-in + one saved budget per person per year
 const SUPA_URL="https://etstlrbcsodcvsfshafr.supabase.co";
