@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Cayo Budgets"><meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0a0a0b" media="(prefers-color-scheme: dark)">
 <title>Cayo Budgets (2027)</title>
 <script>try{const t=localStorage.getItem("cayo-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -20,7 +21,8 @@
  --plum:var(--accent);--teal:var(--accent);--coral:var(--neg);--lav:light-dark(#7c3aed,#a78bfa);--mint:var(--pos);--sun:var(--warn);--red:var(--neg);--good:var(--pos)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Geist,Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Geist,Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 h1,h2,h3{margin:0;line-height:1.15;letter-spacing:-.01em}h2{font-size:22px;font-weight:600}h3{font-size:16px;font-weight:600}
 b,strong{font-weight:600}
 .scroll{overflow-x:auto}
@@ -33,11 +35,11 @@ input:focus,select:focus,button:focus-visible{outline:2px solid color-mix(in srg
 .x{border:0;background:none;color:var(--mute);font-size:18px;cursor:pointer;min-width:36px;min-height:36px;border-radius:8px}.x:hover{color:var(--neg);background:var(--soft)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l]),.sgrid td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <style>
-header{background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:14px max(5vw,16px) 0;position:sticky;top:0;z-index:5}
+header{background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:calc(14px + env(safe-area-inset-top)) max(5vw,16px,env(safe-area-inset-right)) 0 max(5vw,16px,env(safe-area-inset-left));position:sticky;top:0;z-index:5}
 .top{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;max-width:1240px;margin:0 auto}
 .top h1{font-size:18px;font-weight:600;display:flex;align-items:center;gap:10px}.top h1 span{color:var(--mute);font-weight:400}
 .logo{width:22px;height:22px;border-radius:6px;background:var(--ink);display:inline-block;position:relative}.logo::after{content:"";position:absolute;inset:6px;border-radius:50%;border:2px solid var(--bg);border-right-color:transparent}
@@ -54,7 +56,7 @@ body.locked nav,body.locked .pick>:not(#theme){display:none}
 .login form{display:grid;gap:10px;margin-top:6px}
 .gbtn{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;margin-top:18px;min-height:44px}
 .or{display:flex;align-items:center;gap:12px;color:var(--mute);font-size:13px;margin:16px 0 4px}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}.linkbtn{background:none;border:0;color:var(--accent);font-weight:500;cursor:pointer;padding:8px 0;text-decoration:underline;text-underline-offset:3px;font-size:inherit}
-main{padding:28px max(5vw,16px) 60px;max-width:1240px;margin:0 auto}
+main{padding:28px max(5vw,16px,env(safe-area-inset-right)) 60px max(5vw,16px,env(safe-area-inset-left));max-width:1240px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px;margin-bottom:20px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
 .hint{color:var(--mute);font-size:14px;margin:4px 0 12px}
@@ -99,8 +101,31 @@ tr.sec-t+tr.sec-h td{border-top:16px solid var(--card)}
 .pay{display:inline-grid;grid-template-columns:72px auto;align-items:center;gap:8px;white-space:nowrap}.pay .tag{justify-self:start}
 @media(max-width:760px){.form{grid-template-columns:1fr 1fr}.form .wide{grid-column:1/-1}.pie{grid-template-columns:1fr}.pie svg{max-width:200px;margin:auto}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);font-weight:500}.stack td:empty{display:none}.stack tr.dedit td{padding-inline-start:0}.stack tr.dedit td::before{display:none}.stack tr.tot{border-top:1px solid var(--ink)}.stack tr.tot td{border:0}}
-footer{color:var(--mute);font-size:13px;text-align:center;padding:0 16px 30px}
-@media(max-width:600px){header{padding-top:10px}.top .pick{gap:6px;flex-wrap:wrap}.pick>label{font-size:0;gap:0}.pick>label select{font-size:14px}.chip{padding:4px 9px;font-size:12px}button.chip{min-height:32px}.tiles{grid-template-columns:1fr 1fr;gap:10px}.tile{padding:14px}.tile b{font-size:22px}main{padding-top:18px}}
+footer{color:var(--mute);font-size:13px;text-align:center;padding:0 16px calc(30px + env(safe-area-inset-bottom))}
+.narrow-only{display:none}
+@media(max-width:600px){
+ header{position:relative;padding-top:calc(10px + env(safe-area-inset-top))}
+ .top{gap:8px}.top h1{font-size:17px}
+ .top>.pick{width:100%;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.top>.pick::-webkit-scrollbar{display:none}
+ .pick>label{font-size:0;gap:0;margin-left:auto;flex:none}.pick select{font-size:16px;min-height:34px;padding:2px 6px}
+ .chip{padding:4px 10px;font-size:13px;flex:none}button.chip{min-height:34px}
+ .wide-only{display:none}.narrow-only{display:inline}
+ nav{margin-top:6px}nav a{padding:10px 10px;font-size:14px}
+ main{padding-top:16px;padding-bottom:40px}.card{padding:16px;border-radius:12px;margin-bottom:14px}.grid2{gap:14px}
+ .tiles{grid-template-columns:1fr 1fr;gap:10px}.tile{padding:14px}.tile b{font-size:22px}
+ h2{font-size:19px}.row{gap:8px}
+ input,select,select.mini{font-size:16px}
+ .stack{min-width:0!important}.stack td{padding-inline-start:9.5em}.stack td::before{width:9em;margin-inline-start:-9.5em;line-height:1.35;white-space:normal;text-align:start}.stack td.n{white-space:normal}
+ .sgrid{min-width:0!important}.sgrid thead{display:none}
+ .sgrid tr{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;padding:12px 0;border-bottom:1px solid var(--line);position:relative}
+ .sgrid td{border:0;padding:0}.sgrid td:first-child{grid-column:1/-1;padding-right:44px}
+ .sgrid td::before{content:attr(data-l);display:block;font-size:12px;color:var(--mute);margin-bottom:3px}
+ .sgrid td:last-child{position:absolute;top:28px;right:0}.sgrid td:last-child::before{display:none}
+ .dform{grid-template-columns:1fr 1fr}.dform label:first-child{grid-column:1/-1}
+ .pay{grid-template-columns:auto auto}
+ .ovt{float:none;display:block}
+ .login{margin:4vh auto}.login .card{padding:22px}
+}
 dialog{border:1px solid var(--line);border-radius:12px;padding:24px;background:var(--card);color:var(--ink);max-width:460px;width:calc(100% - 32px)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
 </style>
@@ -547,14 +572,14 @@ V.setup=()=>{
   const gen=SE==="general"?`<div class="grid2"><label>Budget year ${di("year",SD.year,"number")}</label><label>Start tracking in <select data-sd="start">${MONTHS.map((m,i)=>`<option value="${i+1}" ${i+1===+SD.start?"selected":""}>${m}</option>`).join("")}</select></label></div>`
     :`<table><tbody><tr><td>Budget year</td><td class="n"><b>${esc(S.year)}</b></td></tr><tr><td>Start tracking in</td><td class="n"><b>${MONTHS[S.start-1]}</b></td></tr></tbody></table>`;
   // income
-  const inc=SE==="income"?`<table class="edit"><thead><tr><th>Source</th><th class="n">Monthly amount</th><th></th></tr></thead><tbody>${SD.map((x,i)=>`<tr><td>${di(i+".name",x.name)}</td><td>${di(i+".amount",x.amount,"number","0.00")}</td>${rm(i)}</tr>`).join("")}</tbody></table>${addBtn}`
+  const inc=SE==="income"?`<table class="edit sgrid"><thead><tr><th>Source</th><th class="n">Monthly amount</th><th></th></tr></thead><tbody>${SD.map((x,i)=>`<tr><td>${di(i+".name",x.name)}</td><td>${di(i+".amount",x.amount,"number","0.00")}</td>${rm(i)}</tr>`).join("")}</tbody></table>${addBtn}`
     :`<table class="stack"><thead><tr><th>Source</th><th class="n">Monthly amount</th></tr></thead><tbody>${named(S.income).map(x=>`<tr><td>${esc(x.name)}</td><td class="n">${$2(x.amount)}</td></tr>`).join("")||`<tr><td colspan="2" class="empty">No income yet. Press Edit to add it.</td></tr>`}<tr class="tot"><td>Total</td><td class="n">${$2(planInc())}</td></tr></tbody></table>`;
   // expenses
   const gsel=(i,v)=>`<select data-sd="${i}.group"><option value=""></option>${S.groups.map(g=>`<option ${g===v?"selected":""}>${esc(g)}</option>`).join("")}</select>`;
-  const exp=SE==="expenses"?`<div class="scroll"><table class="edit" style="min-width:520px"><thead><tr><th>Category</th><th>Group</th><th class="n">Monthly budget</th><th></th></tr></thead><tbody>${SD.map((x,i)=>`<tr><td>${di(i+".name",x.name)}</td><td>${gsel(i,x.group)}</td><td>${di(i+".budget",x.budget,"number","0.00")}</td>${rm(i)}</tr>`).join("")}</tbody></table></div>${addBtn}`
+  const exp=SE==="expenses"?`<div class="scroll"><table class="edit sgrid" style="min-width:520px"><thead><tr><th>Category</th><th>Group</th><th class="n">Monthly budget</th><th></th></tr></thead><tbody>${SD.map((x,i)=>`<tr><td>${di(i+".name",x.name)}</td><td>${gsel(i,x.group)}</td><td>${di(i+".budget",x.budget,"number","0.00")}</td>${rm(i)}</tr>`).join("")}</tbody></table></div>${addBtn}`
     :`<table class="stack"><thead><tr><th>Category</th><th>Group</th><th class="n">Monthly budget</th></tr></thead><tbody>${named(S.expenses).map(x=>`<tr><td>${esc(x.name)}</td><td><span class="hint" style="margin:0">${esc(x.group||"–")}</span></td><td class="n">${$2(x.budget)}</td></tr>`).join("")}<tr class="tot"><td>Total</td><td></td><td class="n">${$2(planExp())}</td></tr></tbody></table>`;
   // savings
-  const sav=SE==="savings"?`<div class="scroll"><table class="edit" style="min-width:600px"><thead><tr><th>Account</th><th class="n">Balance at start</th><th class="n">Monthly deposit</th><th class="n">Yearly return %</th><th></th></tr></thead><tbody>${SD.map((x,i)=>`<tr><td>${di(i+".name",x.name)}</td><td>${di(i+".balance",x.balance,"number","0.00")}</td><td>${di(i+".contrib",x.contrib,"number","0.00")}</td><td>${di(i+".ret",x.ret,"number","optional")}</td>${rm(i)}</tr>`).join("")}</tbody></table></div>${addBtn}`
+  const sav=SE==="savings"?`<div class="scroll"><table class="edit sgrid" style="min-width:600px"><thead><tr><th>Account</th><th class="n">Balance at start</th><th class="n">Monthly deposit</th><th class="n">Yearly return %</th><th></th></tr></thead><tbody>${SD.map((x,i)=>`<tr><td>${di(i+".name",x.name)}</td><td>${di(i+".balance",x.balance,"number","0.00")}</td><td>${di(i+".contrib",x.contrib,"number","0.00")}</td><td>${di(i+".ret",x.ret,"number","optional")}</td>${rm(i)}</tr>`).join("")}</tbody></table></div>${addBtn}`
     :`<table class="stack"><thead><tr><th>Account</th><th class="n">Balance at start</th><th class="n">Monthly deposit</th><th class="n">Yearly return</th></tr></thead><tbody>${named(S.savings).map(x=>`<tr><td>${esc(x.name)}</td><td class="n">${$2(x.balance)}</td><td class="n">${$2(x.contrib)}</td><td class="n">${x.ret==null||x.ret===""?"–":esc(num(x.ret))+"%"}</td></tr>`).join("")||`<tr><td colspan="4" class="empty">No accounts yet. Press Edit to add one.</td></tr>`}<tr class="tot"><td>Total</td><td class="n">${$2(sum(S.savings.map(x=>x.balance)))}</td><td class="n">${$2(planSav())}</td><td></td></tr></tbody></table>`;
   // groups
   const dot=i=>`<i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${PAL[i%PAL.length]};margin-right:10px"></i>`;
@@ -695,7 +720,7 @@ document.addEventListener("visibilitychange",async()=>{
   try{const r=await pull(S.year);if(r&&num(r.data._updated)>num(S._updated)&&!view.contains(document.activeElement)){S=fromCloud(r.data);S._owner=USER.id;saveLocal();render()}}catch(e){}});
 const themeBtn=document.getElementById("theme");
 const curTheme=()=>document.documentElement.dataset.theme||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");
-const paintTheme=()=>{themeBtn.textContent=curTheme()==="dark"?"Light mode":"Dark mode"};
+const paintTheme=()=>{const d=curTheme()==="dark";themeBtn.innerHTML=`<span class="wide-only">${d?"Light mode":"Dark mode"}</span><span class="narrow-only">${d?"Light":"Dark"}</span>`;themeBtn.setAttribute("aria-label",d?"Switch to light mode":"Switch to dark mode")};
 themeBtn.addEventListener("click",()=>{const t=curTheme()==="dark"?"light":"dark";document.documentElement.dataset.theme=t;try{localStorage.setItem("cayo-theme",t)}catch(e){}paintTheme()});
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",paintTheme);paintTheme();
 GATE=getMode()==="local"?"app":"boot";SYNC=getMode()==="local"?"local":"";
