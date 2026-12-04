@@ -501,15 +501,18 @@ async function pull(year){
   const {data,error}=await supa.from("budgets").select("data,updated_at").eq("year",year).maybeSingle();
   if(error)throw error;return data}
 
-async function onSignedIn(user){
-  if(USER&&USER.id===user.id&&GATE==="app")return;
+let signingIn=null;
+function onSignedIn(user){
+  if(USER&&USER.id===user.id&&(GATE==="app"||signingIn))return signingIn;
+  signingIn=doSignIn(user).finally(()=>{signingIn=null});return signingIn}
+async function doSignIn(user){
   USER=user;setMode("cloud");GATE="boot";render();
   try{
     const mine=!S._owner||S._owner===user.id;
     if(!mine){S=DEFAULT()}                                   // someone else's budget was cached on this device
     const remote=await pull(S.year);
     const finish=()=>{S._owner=user.id;saveLocal();GATE="app";SYNC="saved";render()};
-    if(!remote){S._owner=user.id;finish();if(hasContent(S))push();return}   // first sign-in: upload what's on this device
+    if(!remote){S._owner=user.id;finish();await push();return}   // first sign-in: upload what's on this device
     const cloud=fromCloud(remote.data);
     if(S._owner===user.id||!hasContent(S)||JSON.stringify({...S,_owner:0,_updated:0})===JSON.stringify({...cloud,_owner:0,_updated:0})){
       if(S._owner===user.id&&num(S._updated)>num(cloud._updated)){finish();push()}  // this device has newer unsynced edits
