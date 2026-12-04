@@ -82,8 +82,12 @@ tr.over td{color:var(--neg);background:color-mix(in srgb,var(--neg) 6%,var(--car
 .empty{color:var(--mute);text-align:center;padding:30px 10px}
 .form{display:grid;grid-template-columns:150px minmax(0,2fr) minmax(0,2fr) 140px auto;gap:10px;align-items:end}
 .form label{font-size:13px;font-weight:500;color:var(--mute)}
+.debtw{grid-column:1/-1}.debtw label{display:block;margin-bottom:4px}
+select.mini{display:block;min-height:32px;font-size:13px;padding:2px 6px;margin-top:4px;max-width:220px}
+.dedit td{background:var(--soft)}.dform{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.dform label{font-size:13px;color:var(--mute);display:grid;gap:4px}.btn[disabled]{opacity:.4;cursor:default}
 @media(max-width:760px){.form{grid-template-columns:1fr 1fr}.form .wide{grid-column:1/-1}.pie{grid-template-columns:1fr}.pie svg{max-width:200px;margin:auto}}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);font-weight:500}.stack td:empty{display:none}.stack tr.tot{border-top:1px solid var(--ink)}.stack tr.tot td{border:0}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);font-weight:500}.stack td:empty{display:none}.stack tr.dedit td{padding-inline-start:0}.stack tr.dedit td::before{display:none}.stack tr.tot{border-top:1px solid var(--ink)}.stack tr.tot td{border:0}}
 footer{color:var(--mute);font-size:13px;text-align:center;padding:0 16px 30px}
 @media(max-width:600px){header{padding-top:10px}.top .pick{gap:6px;flex-wrap:wrap}.pick>label{font-size:0;gap:0}.pick>label select{font-size:14px}.chip{padding:4px 9px;font-size:12px}button.chip{min-height:32px}.tiles{grid-template-columns:1fr 1fr;gap:10px}.tile{padding:14px}.tile b{font-size:22px}main{padding-top:18px}}
 dialog{border:1px solid var(--line);border-radius:12px;padding:24px;background:var(--card);color:var(--ink);max-width:460px;width:calc(100% - 32px)}
@@ -196,10 +200,11 @@ V.transactions=()=>{
   <div class="wide"><label for="tdesc">Description</label><input id="tdesc" placeholder="e.g. Grocery store" required></div>
   <div class="wide"><label for="tcat">Category</label><select id="tcat" required>${opts("Income",S.income)}${opts("Expenses",S.expenses)}${opts("Savings",S.savings)}</select></div>
   <div><label for="tamt">Amount</label><input id="tamt" type="number" step="0.01" min="0" inputmode="decimal" required placeholder="0.00"></div>
-  <button class="btn">Add</button></form></div>
+  <button class="btn">Add</button>
+  <div id="tdebtW" class="debtw" hidden><label for="tdebt">Paying off which debt? Its balance goes down by this amount.</label><select id="tdebt">${debtOpts("")}</select></div></form></div>
   <div class="card"><div class="row"><h2>${MONTHS[M-1]} transactions</h2><input id="tq" style="max-width:260px" placeholder="Search…" value="${esc(filt)}"></div>
   ${list.length?`<table class="stack"><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Type</th><th class="n">Amount</th><th></th></tr></thead><tbody>
-  ${list.map(t=>{const ty=typeOf(t.cat);return `<tr><td>${esc(new Date(t.date+"T00:00").toLocaleDateString("en-US",{month:"short",day:"numeric"}))}</td><td>${esc(t.desc)}</td><td>${esc(t.cat)}</td><td><span class="tag" style="--c:${tc[ty]||"var(--neg)"}">${esc(ty)}</span></td><td class="n">${$2(t.amount)}</td><td><button class="x" data-del="${esc(t.id)}" aria-label="Delete">×</button></td></tr>`}).join("")}
+  ${list.map(t=>{const ty=typeOf(t.cat);return `<tr><td>${esc(new Date(t.date+"T00:00").toLocaleDateString("en-US",{month:"short",day:"numeric"}))}</td><td>${esc(t.desc)}</td><td>${esc(t.cat)}${isDebtCat(t.cat)&&S.debts.some(d=>d.name)?`<select data-tdebt="${esc(t.id)}" class="mini" aria-label="Linked debt">${debtOpts(t.debt)}</select>`:t.debt?`<div class="hint" style="margin:0">→ ${esc(debtName(t.debt))}</div>`:""}</td><td><span class="tag" style="--c:${tc[ty]||"var(--neg)"}">${esc(ty)}</span></td><td class="n">${$2(t.amount)}</td><td><button class="x" data-del="${esc(t.id)}" aria-label="Delete">×</button></td></tr>`}).join("")}
   <tr class="tot"><td colspan="4">Money in ${esc($2(actType("Income",M)))} · Spent ${esc($2(actType("Expense",M)))} · Saved ${esc($2(actType("Savings",M)))}</td><td></td><td></td></tr></tbody></table>`
   :`<p class="empty">No transactions in ${MONTHS[M-1]} ${S.year} yet.</p>`}</div>`};
 
@@ -368,19 +373,6 @@ V.savings=()=>{
   <tr class="tot"><td>Total</td><td class="n">${$(T("end"))}</td><td class="n">${$(T("actual"))}</td><td class="n">${$(T("plan"))}</td><td class="n">${$(T("actual")-T("plan"))}</td></tr></tbody></table></div>
   ${pie("Where my savings live (projected year-end)",rows.map(r=>({label:r.x.name,value:r.end})))}</div>`};
 
-V.debt=()=>{
-  const d=S.debts;const ti=sum(d.map(x=>num(x.balance)*num(x.apr)/100/12));
-  return `<div class="card" style="--th:var(--coral)"><div class="row"><h2>Debt tracker</h2><button class="btn small" data-add="debts">+ Add debt</button></div>
-  <p class="hint">Monthly interest = balance × APR ÷ 12. APRs above 7% show in red.</p>
-  ${d.length?`<div class="scroll"><table class="edit" style="min-width:860px"><thead><tr><th>Debt</th><th class="n">Balance</th><th class="n">APR %</th><th class="n">Minimum</th><th class="n">Extra</th><th class="n">Total payment</th><th class="n">Monthly interest</th><th>Target payoff</th><th></th></tr></thead><tbody>
-  ${d.map((x,i)=>`<tr><td><input data-k="debts.${i}.name" value="${esc(x.name)}" placeholder="Card or loan"></td><td><input data-k="debts.${i}.balance" type="number" step="0.01" value="${esc(x.balance??"")}"></td><td><input data-k="debts.${i}.apr" type="number" step="0.01" value="${esc(x.apr??"")}" ${num(x.apr)>7?'style="color:var(--red);font-weight:800"':""}></td><td><input data-k="debts.${i}.min" type="number" step="0.01" value="${esc(x.min??"")}"></td><td><input data-k="debts.${i}.extra" type="number" step="0.01" value="${esc(x.extra??"")}"></td><td class="n">${$2(num(x.min)+num(x.extra))}</td><td class="n">${$2(num(x.balance)*num(x.apr)/100/12)}</td><td><input data-k="debts.${i}.payoff" type="month" value="${esc(x.payoff??"")}"></td><td><button class="x" data-rm="debts.${i}" aria-label="Remove">×</button></td></tr>`).join("")}
-  <tr class="tot"><td>Total</td><td class="n">${$2(sum(d.map(x=>x.balance)))}</td><td></td><td class="n">${$2(sum(d.map(x=>x.min)))}</td><td class="n">${$2(sum(d.map(x=>x.extra)))}</td><td class="n">${$2(sum(d.map(x=>num(x.min)+num(x.extra))))}</td><td class="n">${$2(ti)}</td><td></td><td></td></tr></tbody></table></div>`:`<p class="empty">No debts added. Lucky you — or tap “Add debt”.</p>`}</div>
-  <div class="grid2">${pie("Who I owe (balance share)",d.map(x=>({label:x.name||"Unnamed",value:num(x.balance)})))}
-  <div class="card"><h3>Which debt first?</h3><table><tbody>
-  <tr><td><span class="tag" style="--c:var(--neg)">APR above 7%</span></td><td>Pay these down first, after essentials and any employer retirement match.</td></tr>
-  <tr><td><span class="tag" style="--c:var(--warn)">APR 4%–7%</span></td><td>Split extra money between paying debt and investing; keep emergency cash first.</td></tr>
-  <tr><td><span class="tag" style="--c:var(--pos)">APR below 4%</span></td><td>Investing can make more sense, but keep every payment and plan for cash-flow hiccups.</td></tr></tbody></table></div></div>`};
-
 V.setup=()=>{
   const inp=(k,v,type="text",ph="")=>`<input data-k="${k}" type="${type}" ${type==="number"?'step="0.01" inputmode="decimal"':""} value="${esc(v??"")}" placeholder="${esc(ph)}">`;
   const gsel=(k,v)=>`<select data-k="${k}"><option value=""></option>${S.groups.map(g=>`<option ${g===v?"selected":""}>${esc(g)}</option>`).join("")}</select>`;
@@ -434,7 +426,7 @@ view.addEventListener("change",e=>{const el=e.target,k=el.dataset.k;if(!k)return
 view.addEventListener("input",e=>{if(e.target.id==="tq"){filt=e.target.value;const p=e.target.selectionStart;render();const q=document.getElementById("tq");q.focus();q.setSelectionRange(p,p)}});
 view.addEventListener("submit",e=>{if(e.target.id!=="txf")return;e.preventDefault();
   const g=id=>document.getElementById(id).value;
-  S.tx.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),date:g("td"),desc:g("tdesc").trim(),cat:g("tcat"),amount:Math.abs(Number(g("tamt")))});
+  S.tx.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),date:g("td"),desc:g("tdesc").trim(),cat:g("tcat"),amount:Math.abs(Number(g("tamt"))),...(!document.getElementById("tdebtW").hidden&&g("tdebt")?{debt:g("tdebt")}:{})});
   const keep=g("tcat"),keepD=g("td");save();
   const d=new Date(keepD+"T00:00");if(d.getFullYear()===S.year)M=d.getMonth()+1;render();
   document.getElementById("tcat").value=keep;document.getElementById("td").value=keepD;document.getElementById("tdesc").focus()});
@@ -443,7 +435,7 @@ view.addEventListener("click",e=>{const b=e.target.closest("button,[data-add]");
     if(a==="all"||a==="none")IMP.rows.forEach(r=>r.on=a==="all");
     else if(a==="cancel")IMP=null;
     else if(a==="add"){const add=IMP.rows.filter(r=>r.on&&r.cat&&r.date&&num(r.amount)>0);
-      add.forEach((r,i)=>{S.tx.push({id:Date.now().toString(36)+i+Math.random().toString(36).slice(2,5),date:r.date,desc:r.desc,cat:r.cat,amount:Math.abs(num(r.amount))});const k=keyOf(r.desc);if(k)S.rules[k]=r.cat});
+      add.forEach((r,i)=>{S.tx.push({id:Date.now().toString(36)+i+Math.random().toString(36).slice(2,5),date:r.date,desc:r.desc,cat:r.cat,amount:Math.abs(num(r.amount)),...(isDebtCat(r.cat)&&matchDebt(r.desc)?{debt:matchDebt(r.desc)}:{})});const k=keyOf(r.desc);if(k)S.rules[k]=r.cat});
       const ms={};add.forEach(r=>{if(+r.date.slice(0,4)===S.year){const m=+r.date.slice(5,7);ms[m]=(ms[m]||0)+1}});
       const top=Object.keys(ms).sort((x,y)=>ms[y]-ms[x])[0];if(top)M=+top;
       impMsg=`Added ${add.length} transactions.`;IMP=null;save()}
@@ -466,8 +458,75 @@ view.addEventListener("change",e=>{const el=e.target;
     render()}});
 view.addEventListener("change",e=>{if(e.target.id!=="rs")return;const f=e.target.files[0];if(!f)return;
   f.text().then(t=>{const d=JSON.parse(t);if(!d||!Array.isArray(d.tx)||!Array.isArray(d.expenses))throw 0;
-    ask("Restore this backup?","It replaces everything currently in this budget.",()=>{const o=S._owner;S=Object.assign(DEFAULT(),d);S._owner=o;save();render()})})
+    ask("Restore this backup?","It replaces everything currently in this budget.",()=>{const o=S._owner;S=ensureIds(Object.assign(DEFAULT(),d));S._owner=o;save();render()})})
   .catch(()=>{document.getElementById("dmsg").textContent="That file isn't a budget backup."})});
+// ---------- debts: view/edit mode + payments linked from transactions
+let DEBT_EDIT=null,DRAFT=null;
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const isoToday=()=>{const t=new Date();return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}`};
+function ensureIds(o){(o.debts||[]).forEach(d=>{if(!d.id)d.id=newId()});return o}
+ensureIds(S);
+const debtPays=d=>S.tx.filter(t=>t.debt===d.id&&(!d.asOf||t.date>d.asOf));
+const debtPaid=d=>sum(debtPays(d).map(t=>t.amount));
+const debtNow=d=>Math.max(0,num(d.balance)-debtPaid(d));
+const debtName=id=>(S.debts.find(d=>d.id===id)||{}).name||"";
+const matchDebt=desc=>{const s=String(desc).toLowerCase();const d=S.debts.find(d=>d.name&&d.name.trim().length>2&&s.includes(d.name.trim().toLowerCase()));return d?d.id:""};
+const isDebtCat=c=>groupOf(c)==="Debt";
+function payoff(d){const B=debtNow(d),P=num(d.min)+num(d.extra),r=num(d.apr)/100/12;
+  if(!B)return"Paid off";if(!P)return"–";if(r&&P<=B*r)return"Never at this payment";
+  const n=r?Math.ceil(-Math.log(1-r*B/P)/Math.log(1+r)):Math.ceil(B/P);const t=new Date();t.setMonth(t.getMonth()+n);
+  return t.toLocaleDateString("en-US",{month:"short",year:"numeric"})}
+const debtOpts=sel=>`<option value="">Not linked to a debt</option>`+S.debts.filter(d=>d.name).map(d=>`<option value="${esc(d.id)}" ${d.id===sel?"selected":""}>${esc(d.name)}</option>`).join("");
+
+V.debt=()=>{
+  const d=S.debts,owed=sum(d.map(debtNow)),paid=sum(d.map(debtPaid)),start=sum(d.map(x=>x.balance)),ti=sum(d.map(x=>debtNow(x)*num(x.apr)/100/12));
+  const fmtD=s=>s?new Date(s+"T00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}):"start";
+  const edit=x=>{const v=DRAFT,f=(k,type="number",extra="")=>`<input data-dk="${k}" type="${type}" ${type==="number"?'step="0.01" inputmode="decimal"':""} value="${esc(v[k]??"")}" ${extra}>`;
+    return `<tr class="dedit"><td colspan="8"><div class="dform">
+    <label>Debt name ${f("name","text",'placeholder="e.g. Amex card" required')}</label>
+    <label>Balance ${f("balance")}</label><label>Balance as of ${f("asOf","date")}</label>
+    <label>APR % ${f("apr")}</label><label>Minimum payment ${f("min")}</label><label>Extra payment ${f("extra")}</label>
+    <label>Target payoff ${f("payoff","month")}</label></div>
+    <p class="hint" style="margin:10px 0">Use the balance from your latest statement. Payments you log <b>after</b> the “as of” date come off it automatically.</p>
+    <div class="row" style="margin:0"><span>${x?`<button class="btn ghost small" data-ddel="${esc(x.id)}" style="color:var(--neg)">Delete debt</button>`:""}</span>
+    <span class="row" style="margin:0"><button class="btn ghost small" data-dcancel="1">Cancel</button><button class="btn small" data-dsave="1">Save</button></span></div></td></tr>`};
+  const view=x=>{const now=debtNow(x),pays=debtPays(x),p=num(x.balance)?Math.min(1,debtPaid(x)/num(x.balance)):0;
+    return `<tr><td><b>${esc(x.name||"Unnamed debt")}</b><div class="bar" style="margin-top:6px;max-width:160px">${`<i style="width:${p*100}%;background:var(--pos)"></i>`}</div></td>
+    <td class="n">${$2(x.balance)}<div class="hint" style="margin:0;font-size:12px">as of ${esc(fmtD(x.asOf))}</div></td>
+    <td class="n">${$2(debtPaid(x))}<div class="hint" style="margin:0;font-size:12px">${pays.length} payment${pays.length===1?"":"s"}</div></td>
+    <td class="n"><b>${$2(now)}</b></td><td class="n ${num(x.apr)>7?"neg":""}">${x.apr==null||x.apr===""?"–":esc(num(x.apr).toFixed(2))+"%"}</td>
+    <td class="n">${$2(num(x.min)+num(x.extra))}</td><td class="n">${$2(now*num(x.apr)/100/12)}</td>
+    <td><span class="hint" style="margin:0">${esc(payoff(x))}</span> <button class="btn ghost small" data-dedit="${esc(x.id)}" ${DEBT_EDIT?"disabled":""}>Edit</button></td></tr>`};
+  const rows=d.map(x=>DEBT_EDIT===x.id?edit(x):view(x)).join("")+(DEBT_EDIT==="new"?edit(null):"");
+  return `<div class="tiles"><div class="tile" style="--c:var(--neg)"><small>Owed now</small><b>${esc($(owed))}</b><small>started at ${esc($(start))}</small></div>
+  <div class="tile" style="--c:var(--pos)"><small>Paid off so far</small><b>${esc($(paid))}</b><small>from linked payments</small></div>
+  <div class="tile" style="--c:var(--warn)"><small>Interest this month</small><b>${esc($(ti))}</b><small>estimated</small></div></div>
+  <div class="card"><div class="row"><h2>Debt tracker</h2><button class="btn small" data-add="debts" ${DEBT_EDIT?"disabled":""}>+ Add debt</button></div>
+  <p class="hint">Link a payment to a debt on the Transactions tab and its balance goes down on its own. Interest = balance now × APR ÷ 12. Payoff date assumes the same payment every month.</p>
+  ${d.length||DEBT_EDIT?`<div class="scroll"><table class="stack" style="min-width:900px"><thead><tr><th>Debt</th><th class="n">Starting balance</th><th class="n">Paid since</th><th class="n">Balance now</th><th class="n">APR</th><th class="n">Monthly payment</th><th class="n">Interest / mo</th><th>Payoff at this pace</th></tr></thead><tbody>${rows}
+  ${d.length?`<tr class="tot"><td>Total</td><td class="n">${$2(start)}</td><td class="n">${$2(paid)}</td><td class="n">${$2(owed)}</td><td></td><td class="n">${$2(sum(d.map(x=>num(x.min)+num(x.extra))))}</td><td class="n">${$2(ti)}</td><td></td></tr>`:""}</tbody></table></div>`
+  :`<p class="empty">No debts added. Lucky you, or tap “Add debt”.</p>`}</div>
+  <div class="grid2">${pie("Who I owe now",d.map(x=>({label:x.name||"Unnamed",value:debtNow(x)})))}
+  <div class="card"><h3>Which debt first?</h3><table><tbody>
+  <tr><td><span class="tag" style="--c:var(--neg)">APR above 7%</span></td><td>Pay these down first, after essentials and any employer retirement match.</td></tr>
+  <tr><td><span class="tag" style="--c:var(--warn)">APR 4%–7%</span></td><td>Split extra money between paying debt and investing; keep emergency cash first.</td></tr>
+  <tr><td><span class="tag" style="--c:var(--pos)">APR below 4%</span></td><td>Investing can make more sense, but keep every payment and plan for cash-flow hiccups.</td></tr></tbody></table></div></div>`};
+
+view.addEventListener("input",e=>{const k=e.target.dataset.dk;if(!k||!DRAFT)return;const v=e.target.value;DRAFT[k]=e.target.type==="number"?(v===""?null:Number(v)):v});
+view.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.add==="debts"){e.stopImmediatePropagation();DEBT_EDIT="new";DRAFT={id:newId(),name:"",balance:null,asOf:isoToday(),apr:null,min:null,extra:null,payoff:""};render();setTimeout(()=>{const n=view.querySelector('[data-dk="name"]');n&&n.focus()});return}
+  if(b.dataset.dedit){DEBT_EDIT=b.dataset.dedit;DRAFT={...S.debts.find(d=>d.id===DEBT_EDIT)};render();return}
+  if(b.dataset.dcancel){DEBT_EDIT=null;DRAFT=null;render();return}
+  if(b.dataset.dsave){if(!String(DRAFT.name||"").trim()){const n=view.querySelector('[data-dk="name"]');n.style.borderColor="var(--neg)";n.focus();return}
+    DRAFT.name=DRAFT.name.trim();const i=S.debts.findIndex(d=>d.id===DRAFT.id);i>=0?S.debts[i]=DRAFT:S.debts.push(DRAFT);DEBT_EDIT=null;DRAFT=null;save();render();return}
+  if(b.dataset.ddel){const id=b.dataset.ddel;ask("Delete this debt?","Payments linked to it stay in your transactions but won't be linked anymore.",()=>{S.debts=S.debts.filter(d=>d.id!==id);S.tx.forEach(t=>{if(t.debt===id)delete t.debt});DEBT_EDIT=null;DRAFT=null;save();render()},"Delete");return}},true);
+view.addEventListener("change",e=>{const el=e.target;
+  if(el.dataset.tdebt){const t=S.tx.find(t=>t.id===el.dataset.tdebt);if(t){el.value?t.debt=el.value:delete t.debt;save();render()}return}
+  if(el.id==="tcat")syncDebtField()});
+view.addEventListener("input",e=>{if(e.target.id==="tdesc")syncDebtField(true)});
+function syncDebtField(fromDesc){const w=document.getElementById("tdebtW");if(!w)return;const show=isDebtCat(document.getElementById("tcat").value)&&S.debts.some(d=>d.name);
+  w.hidden=!show;const s=document.getElementById("tdebt");if(show&&(!s.value||fromDesc)){const m=matchDebt(document.getElementById("tdesc").value);if(m)s.value=m}}
+
 // ---------- cloud sync (Supabase): sign-in + one saved budget per person per year
 const SUPA_URL="https://etstlrbcsodcvsfshafr.supabase.co";
 const SUPA_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV0c3RscmJjc29kY3ZzZnNoYWZyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDA2OTYsImV4cCI6MjExMTk3NjY5Nn0.kjel97tmHIe0TmfX80BajUK0hhslxdwxlPX4K7FNrzQ"; // public anon key: safe in the browser, data is protected by row-level security
@@ -477,7 +536,7 @@ let supa=null,USER=null,GATE="boot",SYNC="",pushT=null,pushing=false,again=false
 const getMode=()=>{try{return localStorage.getItem(MODE_KEY)}catch(e){return null}};
 const setMode=v=>{try{v?localStorage.setItem(MODE_KEY,v):localStorage.removeItem(MODE_KEY)}catch(e){}};
 const hasContent=d=>d.tx.length||d.debts.length||d.income.some(x=>num(x.amount))||d.expenses.some(x=>num(x.budget))||d.savings.some(x=>num(x.balance)||num(x.contrib));
-const fromCloud=d=>{const o=Object.assign(DEFAULT(),d);o.rules=o.rules||{};return o};
+const fromCloud=d=>{const o=Object.assign(DEFAULT(),d);o.rules=o.rules||{};return ensureIds(o)};
 
 function showSync(){
   const el=document.getElementById("sync"),ac=document.getElementById("acct"),foot=document.getElementById("foot");
