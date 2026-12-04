@@ -23,9 +23,16 @@ The app has these tabs:
 - **Savings / Debt:** projected balances, ahead or behind plan, monthly interest, and payoff tracking.
 - **Setup:** income, categories, savings accounts and spending groups. It also has backup, restore and CSV export.
 
-Data is stored in the browser (`localStorage`) on each device. Nothing is sent to a server. Statement files are read in the browser; the PDF reader (pdf.js) loads from cdn.jsdelivr.net the first time it's used.
+### Accounts and sync (Supabase)
 
-> Browser storage can be cleared, isn't shared between devices, and Safari may delete it after 7 days without a visit. Use **Setup → Back up** regularly. A synced database (e.g. Supabase) is the planned next step.
+- Sign in with an email link (or 6-digit code). Each person's budget is stored in the Supabase table `public.budgets`, one row per user per year. Row-level security means people can only read or change their own row.
+- Every change autosaves; the header shows **☁ Saved**. Other devices pick up changes when the app is reopened.
+- Signing in for the first time uploads whatever was already in that browser. If both the account and the device have different budgets, the app asks which to keep.
+- **Use without an account** keeps everything in that browser only (`localStorage`).
+- The key in `index.html` is Supabase's public *anon* key, which is meant to be in browser code. Never put the `service_role`/secret key in this repo.
+- Statement files are read in the browser and never uploaded. The PDF reader (pdf.js) and the Supabase client load from cdn.jsdelivr.net.
+
+**Supabase settings to keep in step with the live URL:** Authentication → URL Configuration → *Site URL* and *Redirect URLs* must include the Netlify address.
 
 ## Deploy to Netlify
 

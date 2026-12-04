@@ -38,6 +38,11 @@ header{background:var(--plum);color:#fff;padding:18px max(5vw,16px) 0;position:s
 nav{display:flex;gap:4px;overflow-x:auto;margin-top:14px;scrollbar-width:none}
 nav a{flex:none;color:#fff;text-decoration:none;font-weight:800;padding:10px 16px;border-radius:12px 12px 0 0;opacity:.8}
 nav a.on{background:var(--bg);color:var(--plum);opacity:1}
+.chip{font-size:13px;font-weight:800;padding:6px 12px;border-radius:20px;background:rgba(255,255,255,.18);color:#fff;border:0;white-space:nowrap}
+button.chip{cursor:pointer;min-height:34px}.chip.warn{background:var(--sun);color:#2b2d42}
+body.locked nav,body.locked .pick{display:none}
+.login{max-width:460px;margin:6vh auto}.login .card{padding:28px}.login h2{font-size:30px;margin-bottom:6px}
+.login form{display:grid;gap:10px;margin-top:16px}.linkbtn{background:none;border:0;color:var(--plum);font-weight:800;cursor:pointer;padding:8px 0;text-decoration:underline;font-size:inherit}
 main{padding:24px max(5vw,16px) 60px;max-width:1240px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:20px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
@@ -75,7 +80,7 @@ dialog::backdrop{background:rgba(20,10,30,.5)}
 <header>
   <div class="top">
     <h1>💸 Cayo Budgets <span id="yrw">(<span id="yr">2027</span>)</span></h1>
-    <label class="pick">Month <select id="month"></select></label>
+    <div class="pick"><span id="sync" class="chip" hidden></span><button id="acct" class="chip" hidden></button><label class="pick">Month <select id="month"></select></label></div>
   </div>
   <nav id="nav">
     <a href="#dashboard">Dashboard</a><a href="#transactions">Transactions</a><a href="#monthly">Monthly</a>
@@ -83,7 +88,7 @@ dialog::backdrop{background:rgba(20,10,30,.5)}
   </nav>
 </header>
 <main id="view"><p class="empty">Loading your budget…</p></main>
-<footer>Your budget is saved in this browser on this device only. Use <b>Setup → Back up</b> to keep a copy or move it to another device.</footer>
+<footer id="foot"></footer>
 <dialog id="dlg"><h3 id="dlgT"></h3><p id="dlgM" class="hint"></p><div class="row" style="justify-content:flex-end;margin:0"><button class="btn ghost" id="dlgNo">Cancel</button><button class="btn" id="dlgYes">OK</button></div></dialog>
 
 <script>
@@ -103,7 +108,8 @@ const DEFAULT=()=>({year:2027,start:1,
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))||DEFAULT()}catch(e){S=DEFAULT()}
 S.rules=S.rules||{};
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{S._updated=Date.now();saveLocal();queuePush()};
 const today=new Date();
 let M=(today.getFullYear()===S.year)?today.getMonth()+1:S.start;
 
@@ -382,7 +388,7 @@ V.setup=()=>{
   <tr class="tot"><td>Total</td><td class="n">${$2(sum(S.savings.map(x=>x.balance)))}</td><td class="n">${$2(planSav())}</td><td></td><td></td></tr></tbody></table></div></div>
   <div class="card" style="--th:var(--plum)"><div class="row"><h3>🎨 Spending groups (pie slices)</h3><button class="btn small" data-add="groups">+ Add</button></div>
   <table class="edit"><tbody>${S.groups.map((g,i)=>`<tr><td style="width:24px"><i style="display:block;width:14px;height:14px;border-radius:4px;background:${PAL[i%PAL.length]}"></i></td><td>${inp(`groups.${i}`,g)}</td><td style="width:44px"><button class="x" data-rm="groups.${i}" aria-label="Remove">×</button></td></tr>`).join("")}</tbody></table></div>
-  <div class="card"><h3>💾 Your data</h3><p class="hint">Back up to a file, restore it on another device, or start fresh.</p>
+  <div class="card"><h3>💾 Your data</h3><p class="hint">${USER?`Signed in as <b>${esc(USER.email)}</b>. Every change saves to your account automatically.`:`Not signed in: this budget lives only in this browser. <button class="linkbtn" id="gosign">Sign in to sync it</button>`}</p><p class="hint">Back up to a file, restore it on another device, or start fresh.</p>
   <div class="row" style="justify-content:flex-start"><button class="btn" id="bk">Back up (.json)</button><button class="btn ghost" id="csv">Export transactions (.csv)</button>
   <label class="btn ghost" style="display:inline-flex;align-items:center">Restore backup<input id="rs" type="file" accept=".json,application/json" hidden></label>
   <button class="btn ghost" id="cp">Copy backup text</button><button class="btn ghost" id="reset" style="color:var(--red)">Clear everything</button></div><p id="dmsg" class="hint"></p></div>`};
@@ -393,6 +399,8 @@ msel.innerHTML=MONTHS.map((m,i)=>`<option value="${i+1}">${m}</option>`).join(""
 const cur=()=>{const h=location.hash.slice(1);return V[h]?h:"dashboard"};
 function render(){
   document.getElementById("yr").textContent=S.year;msel.value=M;
+  document.body.classList.toggle("locked",GATE!=="app");showSync();
+  if(GATE!=="app"){view.innerHTML=GATE==="boot"?`<p class="empty">Loading your budget…</p>`:V.login();return}
   const c=cur();document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+c));
   try{view.innerHTML=V[c]()}catch(e){view.innerHTML=`<p class="empty">Something went wrong drawing this tab. Try Setup → Back up, then Clear everything.</p>`;console.error(e)}
 }
@@ -400,8 +408,9 @@ addEventListener("hashchange",()=>{render();scrollTo(0,0)});
 msel.addEventListener("change",()=>{M=+msel.value;render()});
 
 const dlg=document.getElementById("dlg");
-function ask(t,m,yes){document.getElementById("dlgT").textContent=t;document.getElementById("dlgM").textContent=m;
-  document.getElementById("dlgYes").onclick=()=>{dlg.close();yes()};document.getElementById("dlgNo").onclick=()=>dlg.close();dlg.showModal()}
+function ask(t,m,yes,yesL="OK",noL="Cancel",no){const Y=document.getElementById("dlgYes"),N=document.getElementById("dlgNo");
+  document.getElementById("dlgT").textContent=t;document.getElementById("dlgM").textContent=m;Y.textContent=yesL;N.textContent=noL;
+  Y.onclick=()=>{dlg.close();yes()};N.onclick=()=>{dlg.close();no&&no()};dlg.oncancel=e=>{if(no)e.preventDefault()};dlg.showModal()}
 
 function setK(k,v){const p=k.split(".");let o=S;for(let i=0;i<p.length-1;i++)o=o[p[i]];
   const last=p[p.length-1],old=o[last];o[last]=v;
@@ -436,7 +445,7 @@ view.addEventListener("click",e=>{const b=e.target.closest("button,[data-add]");
     a.href=url;a.download=isC?`transactions-${S.year}.csv`:`budget-backup-${S.year}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
     document.getElementById("dmsg").textContent="Download started. If nothing happened, use “Copy backup text” instead."}
   else if(b.id==="cp"){navigator.clipboard.writeText(JSON.stringify(S)).then(()=>document.getElementById("dmsg").textContent="Copied! Paste it into a note to keep it safe.",()=>document.getElementById("dmsg").textContent="Couldn't copy here — try the Back up button.")}
-  else if(b.id==="reset"){ask("Clear everything?","This deletes all transactions and setup numbers in this browser and starts a fresh blank template. Back up first if you might want them.",()=>{S=DEFAULT();save();render()})}});
+  else if(b.id==="reset"){ask("Clear everything?","This deletes all transactions and setup numbers and starts a fresh blank template. Back up first if you might want them.",()=>{S=DEFAULT();if(USER)S._owner=USER.id;save();render()})}});
 view.addEventListener("change",e=>{const el=e.target;
   if(el.id==="imp"&&el.files[0]){readStatement(el.files[0]);return}
   if(el.dataset.ik&&IMP){const[i,f]=el.dataset.ik.split(".");const r=IMP.rows[+i];
@@ -445,9 +454,102 @@ view.addEventListener("change",e=>{const el=e.target;
     render()}});
 view.addEventListener("change",e=>{if(e.target.id!=="rs")return;const f=e.target.files[0];if(!f)return;
   f.text().then(t=>{const d=JSON.parse(t);if(!d||!Array.isArray(d.tx)||!Array.isArray(d.expenses))throw 0;
-    ask("Restore this backup?","It replaces everything currently in this browser.",()=>{S=Object.assign(DEFAULT(),d);save();render()})})
+    ask("Restore this backup?","It replaces everything currently in this budget.",()=>{const o=S._owner;S=Object.assign(DEFAULT(),d);S._owner=o;save();render()})})
   .catch(()=>{document.getElementById("dmsg").textContent="That file isn't a budget backup."})});
-render();
+// ---------- cloud sync (Supabase): sign-in + one saved budget per person per year
+const SUPA_URL="https://etstlrbcsodcvsfshafr.supabase.co";
+const SUPA_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV0c3RscmJjc29kY3ZzZnNoYWZyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MDA2OTYsImV4cCI6MjExMTk3NjY5Nn0.kjel97tmHIe0TmfX80BajUK0hhslxdwxlPX4K7FNrzQ"; // public anon key: safe in the browser, data is protected by row-level security
+const SUPA_LIB="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js";
+const MODE_KEY=KEY+"-mode";
+let supa=null,USER=null,GATE="boot",SYNC="",pushT=null,pushing=false,again=false,loginMsg="",sentTo="";
+const getMode=()=>{try{return localStorage.getItem(MODE_KEY)}catch(e){return null}};
+const setMode=v=>{try{v?localStorage.setItem(MODE_KEY,v):localStorage.removeItem(MODE_KEY)}catch(e){}};
+const hasContent=d=>d.tx.length||d.debts.length||d.income.some(x=>num(x.amount))||d.expenses.some(x=>num(x.budget))||d.savings.some(x=>num(x.balance)||num(x.contrib));
+const fromCloud=d=>{const o=Object.assign(DEFAULT(),d);o.rules=o.rules||{};return o};
+
+function showSync(){
+  const el=document.getElementById("sync"),ac=document.getElementById("acct"),foot=document.getElementById("foot");
+  const label={saving:"☁ Saving…",saved:"☁ Saved",offline:"⚠ Offline: saved on this device",error:"⚠ Not synced",local:"Device only"}[SYNC]||"";
+  el.hidden=GATE!=="app"||!label;el.textContent=label;el.className="chip"+(/offline|error|local/.test(SYNC)?" warn":"");
+  ac.hidden=GATE!=="app";ac.textContent=USER?"Sign out":"Sign in";
+  foot.innerHTML=USER?"Your budget saves to your account and syncs across your devices. Use <b>Setup → Back up</b> for an extra copy any time."
+    :"This budget is saved in this browser only. Sign in to keep it safe and use it on your other devices."}
+
+function loadLib(){return new Promise((ok,no)=>{if(window.supabase)return ok();const sc=document.createElement("script");
+  sc.src=SUPA_LIB;sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)})}
+
+function queuePush(){if(!USER)return;SYNC="saving";showSync();clearTimeout(pushT);pushT=setTimeout(push,900)}
+async function push(){
+  if(!USER)return;if(pushing){again=true;return}pushing=true;pushT=null;
+  const snap=JSON.parse(JSON.stringify(S));
+  const {error}=await supa.from("budgets").upsert({user_id:USER.id,year:snap.year,data:snap},{onConflict:"user_id,year"});
+  pushing=false;SYNC=error?(navigator.onLine===false?"offline":"error"):"saved";if(error)console.error(error);showSync();
+  if(again){again=false;push()}}
+async function pull(year){
+  const {data,error}=await supa.from("budgets").select("data,updated_at").eq("year",year).maybeSingle();
+  if(error)throw error;return data}
+
+async function onSignedIn(user){
+  if(USER&&USER.id===user.id&&GATE==="app")return;
+  USER=user;setMode("cloud");GATE="boot";render();
+  try{
+    const mine=!S._owner||S._owner===user.id;
+    if(!mine){S=DEFAULT()}                                   // someone else's budget was cached on this device
+    const remote=await pull(S.year);
+    const finish=()=>{S._owner=user.id;saveLocal();GATE="app";SYNC="saved";render()};
+    if(!remote){S._owner=user.id;finish();if(hasContent(S))push();return}   // first sign-in: upload what's on this device
+    const cloud=fromCloud(remote.data);
+    if(S._owner===user.id||!hasContent(S)||JSON.stringify({...S,_owner:0,_updated:0})===JSON.stringify({...cloud,_owner:0,_updated:0})){
+      if(S._owner===user.id&&num(S._updated)>num(cloud._updated)){finish();push()}  // this device has newer unsynced edits
+      else{S=cloud;finish()}return}
+    GATE="app";render();
+    ask("Which budget should we keep?",`Your account already has a saved ${cloud.year} budget, and this device has a different one that was made before you signed in.`,
+      ()=>{S=cloud;finish()},"Use my account's budget","Use this device's budget",()=>{finish();push()});
+  }catch(e){console.error(e);GATE="app";SYNC="error";render()}}
+
+function signedOut(){USER=null;if(getMode()!=="local"){GATE="login"}SYNC=getMode()==="local"?"local":"";render()}
+
+async function bootCloud(){
+  const h=location.hash;if(/error_description=/.test(h)){loginMsg=decodeURIComponent((h.match(/error_description=([^&]*)/)||[])[1]||"").replace(/\+/g," ")+". Please request a new link.";history.replaceState(null,"",location.pathname)}
+  try{await loadLib();
+    supa=window.supabase.createClient(SUPA_URL,SUPA_KEY,{auth:{flowType:"implicit",persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+    supa.auth.onAuthStateChange((ev,session)=>{setTimeout(()=>{if(session&&session.user)onSignedIn(session.user);else if(ev==="SIGNED_OUT")signedOut()},0)});
+    const {data:{session}}=await supa.auth.getSession();
+    if(/access_token=/.test(location.hash))history.replaceState(null,"",location.pathname+"#dashboard");
+    if(session&&session.user)onSignedIn(session.user);else signedOut();
+  }catch(e){console.error(e);supa=null;GATE="app";SYNC="local";
+    loginMsg="Couldn't reach the sign-in service, so this budget is only being saved on this device for now.";render()}}
+
+V.login=()=>`<div class="login"><div class="card">
+  <h2>💸 Cayo Budgets</h2><p class="hint">Sign in with your email. We'll send you a link (no password needed), and your budget will save to your account and sync across your phone and computer.</p>
+  ${loginMsg?`<p class="status" style="color:var(--red)">${esc(loginMsg)}</p>`:""}
+  ${sentTo?`<div class="status">📬 Check <b>${esc(sentTo)}</b> for your sign-in link and open it on this device. It can take a minute; check spam too.</div>
+    <form id="codef"><label for="code" class="hint" style="margin:0">Got a 6-digit code instead? Enter it here:</label><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"><button class="btn">Verify code</button></form>
+    <button class="linkbtn" id="resend">Use a different email</button>`
+  :`<form id="loginf"><label for="em" class="hint" style="margin:0">Email</label><input id="em" type="email" required autocomplete="email" placeholder="you@example.com"><button class="btn">Email me a sign-in link</button></form>`}
+  <p class="hint" style="margin:18px 0 0">Just trying it out? <button class="linkbtn" id="nolog">Use without an account</button> (saved on this device only).</p></div></div>`;
+
+view.addEventListener("submit",async e=>{
+  if(e.target.id==="loginf"){e.preventDefault();const em=document.getElementById("em").value.trim(),b=e.target.querySelector("button");
+    if(!supa){loginMsg="The sign-in service isn't reachable right now. Try again in a moment.";render();return}
+    b.disabled=true;b.textContent="Sending…";
+    const {error}=await supa.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+location.pathname}});
+    if(error){loginMsg=/rate|seconds/i.test(error.message)?"Please wait a minute before asking for another link.":error.message;sentTo=""}else{loginMsg="";sentTo=em}render()}
+  if(e.target.id==="codef"){e.preventDefault();const code=document.getElementById("code").value.replace(/\s/g,"");if(!code)return;
+    const {error}=await supa.auth.verifyOtp({email:sentTo,token:code,type:"email"});
+    if(error){loginMsg="That code didn't work. Check it, or use the link in the email.";render()}}});
+document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;
+  if(t.id==="nolog"){setMode("local");GATE="app";SYNC="local";loginMsg="";render()}
+  else if(t.id==="resend"){sentTo="";loginMsg="";render()}
+  else if(t.id==="gosign"||(t.id==="acct"&&!USER)){if(!supa){loginMsg="The sign-in service isn't reachable right now. Your budget is still saved on this device.";}setMode(null);GATE="login";render()}
+  else if(t.id==="acct"&&USER){ask("Sign out?","Your budget stays safe in your account. It will be removed from this device until you sign in again.",async()=>{
+    clearTimeout(pushT);if(SYNC==="saving")await push();await supa.auth.signOut();try{localStorage.removeItem(KEY)}catch(e){}S=DEFAULT();USER=null;setMode(null);GATE="login";SYNC="";sentTo="";render()},"Sign out")}});
+addEventListener("online",()=>{if(USER&&/offline|error/.test(SYNC))push()});
+document.addEventListener("visibilitychange",async()=>{
+  if(document.visibilityState!=="visible"||!USER||pushT||pushing||GATE!=="app")return;
+  try{const r=await pull(S.year);if(r&&num(r.data._updated)>num(S._updated)&&!view.contains(document.activeElement)){S=fromCloud(r.data);S._owner=USER.id;saveLocal();render()}}catch(e){}});
+GATE=getMode()==="local"?"app":"boot";SYNC=getMode()==="local"?"local":"";
+render();bootCloud();
 }
 </script>
 </body>
