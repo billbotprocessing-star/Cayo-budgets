@@ -103,6 +103,18 @@ tr.sec-t+tr.sec-h td{border-top:16px solid var(--card)}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);font-weight:500}.stack td:empty{display:none}.stack tr.dedit td{padding-inline-start:0}.stack tr.dedit td::before{display:none}.stack tr.tot{border-top:1px solid var(--ink)}.stack tr.tot td{border:0}}
 footer{color:var(--mute);font-size:13px;text-align:center;padding:0 16px calc(30px + env(safe-area-inset-bottom))}
 .narrow-only{display:none}
+.c12{display:none}.grid12{font-size:13px}.grid12 td,.grid12 th{padding-left:5px;padding-right:5px}
+@media (pointer:coarse){input,select,select.mini,.pick select{font-size:16px}}
+@media(max-width:1000px){.g12{display:none}.c12{display:block}
+ .stack-lg{min-width:0!important;table-layout:auto!important}.stack-lg colgroup{display:none}.stack-lg thead{display:none}
+ .stack-lg tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
+ .stack-lg td{display:flow-root;border:0;padding:3px 0;padding-inline-start:10em;text-align:start;white-space:normal}
+ .stack-lg td::before{content:attr(data-l);float:inline-start;width:9.5em;margin-inline-start:-10em;color:var(--mute);font-weight:500;white-space:normal}
+ .stack-lg td:empty{display:none}.stack-lg tr.tot{border-top:1px solid var(--ink)}.stack-lg tr.tot td{border:0}
+ .stack-lg tr.dedit td{padding-inline-start:0}.stack-lg tr.dedit td::before{display:none}
+ .stack-lg tr{grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));column-gap:24px}.stack-lg tr>td:first-child{grid-column:1/-1}
+ .stack-lg tr.dedit,.stack-lg tr.sec-h{display:table-row}}
+@media(max-width:600px){.stack-lg tr{grid-template-columns:1fr}}
 @media(max-width:600px){
  header{position:relative;padding-top:calc(10px + env(safe-area-inset-top))}
  .top{gap:8px}.top h1{font-size:17px}
@@ -128,6 +140,12 @@ footer{color:var(--mute);font-size:13px;text-align:center;padding:0 16px calc(30
 }
 dialog{border:1px solid var(--line);border-radius:12px;padding:24px;background:var(--card);color:var(--ink);max-width:460px;width:calc(100% - 32px)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
+@media(max-width:359px){
+ main .tiles{grid-template-columns:1fr}header .top>.pick{flex-wrap:wrap;overflow:visible}header .pick>label{margin-left:0}.tile b{font-size:24px}
+ .stack td,.stack-lg td{padding-inline-start:0}.stack td::before,.stack-lg td::before{float:none;display:block;width:auto;margin:0;font-size:12px}
+ .sgrid tr{grid-template-columns:1fr}.dform{grid-template-columns:1fr}
+ td .pay{display:grid;grid-template-columns:auto;gap:4px;white-space:normal}main td{overflow-wrap:anywhere}
+ .top h1 span{display:none}nav a{padding:10px 8px}}
 </style>
 <header>
   <div class="top">
@@ -356,7 +374,7 @@ function importCard(){
   const opts=v=>`<option value="">Pick a category…</option>`+[["Income",S.income],["Expenses",S.expenses],["Savings",S.savings]].map(([l,a])=>{const n=named(a);return n.length?`<optgroup label="${l}">${n.map(x=>`<option ${x.name===v?"selected":""}>${esc(x.name)}</option>`).join("")}</optgroup>`:""}).join("");
   return `<div class="card" style="border:2px solid var(--lav)"><div class="row"><div><h2>Review ${R.length} transactions</h2><p class="hint" style="margin:4px 0 0">From ${esc(IMP.file)}. Uncheck anything you don't want. Categories are guesses: fix any that are wrong and the app remembers next time.</p></div>
   <div class="row" style="margin:0"><button class="btn ghost small" data-imp="all">Select all</button><button class="btn ghost small" data-imp="none">Select none</button></div></div>
-  <div class="scroll"><table class="edit stack" style="min-width:760px;table-layout:fixed"><colgroup><col style="width:44px"><col style="width:160px"><col><col style="width:110px"><col style="width:200px"><col style="width:170px"></colgroup><thead><tr><th></th><th>Date</th><th>Description</th><th class="n">Amount</th><th>Category</th><th>Note</th></tr></thead><tbody>
+  <div class="scroll"><table class="edit stack stack-lg" style="min-width:760px;table-layout:fixed"><colgroup><col style="width:44px"><col style="width:160px"><col><col style="width:110px"><col style="width:200px"><col style="width:170px"></colgroup><thead><tr><th></th><th>Date</th><th>Description</th><th class="n">Amount</th><th>Category</th><th>Note</th></tr></thead><tbody>
   ${R.map((r,i)=>`<tr style="${r.on?"":"opacity:.5"}"><td><input type="checkbox" data-ik="${i}.on" ${r.on?"checked":""} style="width:22px;min-height:22px" aria-label="Include"></td>
   <td><input type="date" data-ik="${i}.date" value="${esc(r.date)}"></td><td><input data-ik="${i}.desc" value="${esc(r.desc)}"></td>
   <td><input type="number" step="0.01" data-ik="${i}.amount" value="${esc(r.amount)}" style="text-align:right"></td>
@@ -393,8 +411,16 @@ V.annual=()=>{
     ${n.map(x=>{const v=ms.map(m=>act(x.name,m)),t=sum(v),b=num(x[bud])*T;return `<tr class="sec" style="--c:${col}"><td>${esc(x.name)}</td>${v.map(a=>`<td class="n${bud==="budget"&&a>num(x.budget)&&a>0?" neg":""}">${$(a)}</td>`).join("")}<td class="n"><b>${$(t)}</b></td><td class="n">${$(b)}</td><td class="n">${sign(good==="under"?b-t:t-b)}</td></tr>`}).join("")}
     <tr class="tot sec-t" style="--c:${col}"><td>Total ${label.toLowerCase()}</td>${tot.map(v=>`<td class="n">${$(v)}</td>`).join("")}<td class="n">${$(ta)}</td><td class="n">${$(tb)}</td><td class="n">${$(good==="under"?tb-ta:ta-tb)}</td></tr>`};
   const left=ms.map(m=>actType("Income",m)-actType("Expense",m)-actType("Savings",m));
+  const csec=(label,arr,bud,good,col)=>{const n=named(arr);const mt=sum(n.map(x=>act(x.name,M))),yt=sum(n.map(x=>sum(ms.map(m=>act(x.name,m))))),yb=sum(n.map(x=>num(x[bud])*T));
+    return `<tr class="sec-h" style="--c:${col}"><td colspan="5">${label}</td></tr>${n.map(x=>{const a=act(x.name,M),t=sum(ms.map(m=>act(x.name,m))),b=num(x[bud])*T;
+      return `<tr class="sec" style="--c:${col}"><td>${esc(x.name)}</td><td class="n${bud==="budget"&&a>num(x.budget)&&a>0?" neg":""}">${$(a)}</td><td class="n"><b>${$(t)}</b></td><td class="n">${$(b)}</td><td class="n">${sign(good==="under"?b-t:t-b)}</td></tr>`}).join("")}
+    <tr class="tot sec-t" style="--c:${col}"><td>Total ${label.toLowerCase()}</td><td class="n">${$(mt)}</td><td class="n">${$(yt)}</td><td class="n">${$(yb)}</td><td class="n">${$(good==="under"?yb-yt:yt-yb)}</td></tr>`};
+  const compact=`<div class="c12"><p class="hint">Showing ${MONTHS[M-1]} plus the year so far. Pick another month at the top, or use a wider screen to see all 12 months side by side.</p>
+    <table class="stack"><thead><tr><th>Category</th><th class="n">${MAB[M-1]}</th><th class="n">Year total</th><th class="n">Budget</th><th class="n">Variance</th></tr></thead><tbody>
+    ${csec("Income",S.income,"amount","over","#6366f1")}${csec("Expenses",S.expenses,"budget","under","#f59e0b")}${csec("Savings",S.savings,"contrib","over","#a855f7")}
+    <tr class="tot"><td>Net left over</td><td class="n">${sign(left[M-1])}</td><td class="n">${sign(sum(left))}</td><td></td><td></td></tr></tbody></table></div>`;
   return `<div class="card"><h2>${S.year} at a glance</h2><p class="hint">Budget column covers the months you track (${MONTHS[S.start-1]}–December). Red month cells = over that category's monthly budget.</p>
-  <div class="scroll"><table style="min-width:1100px"><thead><tr><th>Category</th>${MAB.map(m=>`<th class="n">${m}</th>`).join("")}<th class="n">Total</th><th class="n">Budget</th><th class="n">Variance</th></tr></thead><tbody>
+  ${compact}<div class="scroll g12"><table class="grid12" style="min-width:940px"><thead><tr><th>Category</th>${MAB.map(m=>`<th class="n">${m}</th>`).join("")}<th class="n">Total</th><th class="n">Budget</th><th class="n">Variance</th></tr></thead><tbody>
   ${sec("Income",S.income,"amount","over","#6366f1")}${sec("Expenses",S.expenses,"budget","under","#f59e0b")}${sec("Savings",S.savings,"contrib","over","#a855f7")}
   <tr class="tot" style="--x:0"><td>Net left over</td>${left.map(v=>`<td class="n">${sign(v)}</td>`).join("")}<td class="n">${sign(sum(left))}</td><td></td><td></td></tr></tbody></table></div></div>
   <div class="grid2">${pie("Year-to-date spending by group",S.groups.map(g=>({label:g,value:actGroup(g,0)})))}${pie("Year plan by group (monthly × months tracked)",S.groups.map(g=>({label:g,value:planGroup(g)*T})))}</div>`};
@@ -408,7 +434,10 @@ V.savings=()=>{
     return{x,p,end:p[11],actual,plan,est:num(x.balance)+actual}});
   const T=k=>sum(rows.map(r=>r[k]));
   return `<div class="card" style="--th:var(--lav)"><h2>Savings & investment tracker</h2><p class="hint">Projected month-end balance = last month × (1 + yearly return ÷ 12) + monthly deposit. Change balances and deposits on the Setup tab.</p>
-  ${rows.length?`<div class="scroll"><table style="min-width:1000px"><thead><tr><th>Account</th><th class="n">Start</th>${MAB.map(m=>`<th class="n">${m}</th>`).join("")}</tr></thead><tbody>
+  ${rows.length?`<div class="c12"><p class="hint">Showing ${MONTHS[M-1]}. Pick another month at the top, or use a wider screen to see all 12 months.</p><table class="stack"><thead><tr><th>Account</th><th class="n">Start</th><th class="n">End of ${MAB[M-1]}</th><th class="n">Year-end</th></tr></thead><tbody>
+  ${rows.map(r=>`<tr><td>${esc(r.x.name)}</td><td class="n">${$(r.x.balance)}</td><td class="n">${r.p[M-1]==null?"–":$(r.p[M-1])}</td><td class="n">${$(r.end)}</td></tr>`).join("")}
+  <tr class="tot"><td>Total</td><td class="n">${$(sum(S.savings.map(x=>x.balance)))}</td><td class="n">${M<S.start?"–":$(sum(rows.map(r=>r.p[M-1])))}</td><td class="n">${$(T("end"))}</td></tr></tbody></table></div>
+  <div class="scroll g12"><table class="grid12" style="min-width:900px"><thead><tr><th>Account</th><th class="n">Start</th>${MAB.map(m=>`<th class="n">${m}</th>`).join("")}</tr></thead><tbody>
   ${rows.map(r=>`<tr><td>${esc(r.x.name)}</td><td class="n">${$(r.x.balance)}</td>${r.p.map(v=>`<td class="n">${v==null?"":$(v)}</td>`).join("")}</tr>`).join("")}
   <tr class="tot"><td>Total</td><td class="n">${$(sum(S.savings.map(x=>x.balance)))}</td>${MAB.map((_,i)=>`<td class="n">${i+1<S.start?"":$(sum(rows.map(r=>r.p[i])))}</td>`).join("")}</tr></tbody></table></div>`:`<p class="empty">Add savings accounts on the Setup tab.</p>`}</div>
   <div class="grid2"><div class="card" style="--th:var(--lav)"><h3>Am I on track?</h3><p class="hint">Plan to date = monthly deposit × months so far. Log deposits as transactions using the account name.</p>
@@ -535,7 +564,7 @@ V.debt=()=>{
   <div class="tile" style="--c:var(--warn)"><small>Interest this month</small><b>${esc($(ti))}</b><small>estimated</small></div></div>
   <div class="card"><div class="row"><h2>Debt tracker</h2><button class="btn small" data-add="debts" ${DEBT_EDIT?"disabled":""}>+ Add debt</button></div>
   <p class="hint">Link a payment to a debt on the Transactions tab and its balance goes down on its own. Interest = balance now × APR ÷ 12. Payoff date assumes the same payment every month. On track means it's paid off by your target date.</p>
-  ${d.length||DEBT_EDIT?`<div class="scroll"><table class="stack" style="min-width:900px"><thead><tr><th>Debt</th><th class="n">Starting balance</th><th class="n">Paid since</th><th class="n">Balance now</th><th class="n">APR</th><th class="n">Monthly payment</th><th class="n">Interest / mo</th><th>Payoff</th><th></th></tr></thead><tbody>${rows}
+  ${d.length||DEBT_EDIT?`<div class="scroll"><table class="stack stack-lg" style="min-width:900px"><thead><tr><th>Debt</th><th class="n">Starting balance</th><th class="n">Paid since</th><th class="n">Balance now</th><th class="n">APR</th><th class="n">Monthly payment</th><th class="n">Interest / mo</th><th>Payoff</th><th></th></tr></thead><tbody>${rows}
   ${d.length?`<tr class="tot"><td>Total</td><td class="n">${$2(start)}</td><td class="n">${$2(paid)}</td><td class="n">${$2(owed)}</td><td></td><td class="n">${$2(sum(d.map(x=>num(x.min)+num(x.extra))))}</td><td class="n">${$2(ti)}</td><td></td><td></td></tr>`:""}</tbody></table></div>`
   :`<p class="empty">No debts added. Lucky you, or tap “Add debt”.</p>`}</div>
   <div class="grid2">${pie("Who I owe now",d.map(x=>({label:x.name||"Unnamed",value:debtNow(x)})))}
