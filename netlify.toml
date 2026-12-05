@@ -1,9 +1,23 @@
 [build]
-  publish = "."
+  command = "npm run build"
+  publish = "dist"
 
+# Security headers for every page.
+# The Content-Security-Policy only lets the browser run code from this site and
+# only talk to this app's Supabase project (plus Google Fonts for the typeface).
 [[headers]]
   for = "/*"
   [headers.values]
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://etstlrbcsodcvsfshafr.supabase.co wss://etstlrbcsodcvsfshafr.supabase.co; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
     X-Content-Type-Options = "nosniff"
-    Referrer-Policy = "no-referrer"
     X-Frame-Options = "DENY"
+    Referrer-Policy = "no-referrer"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+    Cross-Origin-Opener-Policy = "same-origin"
+
+# The app page itself should always be fresh so security fixes reach people right away.
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"

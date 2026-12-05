@@ -6,8 +6,10 @@ A friendly yearly budget app, plus a matching Excel template and a printable pap
 
 | Path | What it is |
 |---|---|
-| `index.html` | The web app: one self-contained page with no build step |
-| `netlify.toml` | Netlify settings (publishes the repo root) |
+| `index.html`, `head.js`, `app.js` | The web app (no framework) |
+| `vendor/pdfjs/` | pdf.js 6.2.108 (Apache-2.0), served from this site |
+| `tools/build-site.mjs`, `package.json` | Netlify build: copies the app + supabase-js 2.45.4 from npm into `dist/` |
+| `netlify.toml` | Netlify build settings and security headers |
 | `templates/2027 Budget Template.xlsx` | Blank Excel template with all formulas and pie charts |
 | `templates/2027 Budget Planner (printable).pdf` | 45-page paper planner with hand-calculation instructions |
 | `tools/` | Python scripts that generate the two templates |
@@ -36,8 +38,8 @@ The app has these tabs:
 
 ## Deploy to Netlify
 
-- **Git:** in Netlify choose *Add new project → Import an existing project*, pick this repo, and leave the build command empty. The publish directory comes from `netlify.toml`.
-- **Drag and drop:** go to https://app.netlify.com/drop and drag the folder in.
+- **Git:** in Netlify choose *Add new project → Import an existing project* and pick this repo. The build command (`npm run build`) and publish folder (`dist`) come from `netlify.toml`.
+- **Drag and drop:** run `npm install && npm run build`, then drag the `dist` folder onto https://app.netlify.com/drop.
 
 ## Rebuild the templates
 
@@ -48,3 +50,11 @@ python tools/build_printable_planner.py   # writes templates/2027 Budget Planner
 ```
 
 The planner script uses the DejaVu Sans fonts (`/usr/share/fonts/truetype/dejavu/`). Change the paths at the top of the script if your fonts live elsewhere. The Excel file is saved without cached formula values, so Excel recalculates it when opened.
+
+## Security
+
+- **No third-party code at runtime.** pdf.js lives in `vendor/`, and supabase-js is copied from npm at an exact version during the Netlify build. Both are served from the app's own domain.
+- **Content-Security-Policy** (in `netlify.toml`): scripts only from this site, no inline or eval'd code, network calls only to this app's Supabase project. The page can't be framed. HSTS, nosniff and a locked-down Permissions-Policy are also set.
+- **Statement imports** are read in the browser and never uploaded. The file is released as soon as it's read, and runs of 6+ digits in descriptions (account, card, routing and ID numbers) are masked to `••••1234` before anything is shown or saved.
+- **Data access:** row-level security means each signed-in person can only read or write their own `budgets` row.
+- To update a library, change the version in `package.json` / `tools/build-site.mjs` (supabase-js) or replace the files in `vendor/pdfjs/` (pdf.js).

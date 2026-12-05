@@ -1,0 +1,11 @@
+{
+  "name": "cayo-budgets",
+  "private": true,
+  "description": "Cayo Budgets (2027) web app",
+  "scripts": {
+    "build": "node tools/build-site.mjs"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "2.45.4"
+  }
+}
