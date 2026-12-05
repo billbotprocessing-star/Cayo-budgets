@@ -20,7 +20,7 @@ The app has these tabs:
 - **Dashboard:** month picker, money in / spent / saved / left over, spending by group, and 3 pie charts.
 - **Transactions:** add entries by hand, or **import a bank statement** (PDF or CSV). Categories are guessed and the app learns from your corrections. Duplicates and transfers or card payments are flagged.
 - **Monthly / Annual:** budgeted vs actual for every line. Lines that are over budget show in red.
-- **Savings / Debt:** projected balances and ahead/behind plan. Debts show in view mode with **Edit / Save**. Payments in a Debt-group category (e.g. Credit Card Payment) can be linked to a debt on the Transactions tab, either automatically when the description names the debt or by picking it. Linked payments dated after the debt's "balance as of" date lower its balance. Interest and payoff date are estimated from the balance now.
+- **Savings / Debt:** projected balances and ahead/behind plan. Debts show in view mode with **Edit / Save**. Payments in a Debt-group category (e.g. Credit Card Payment) can be linked to a debt on the Transactions tab, either automatically when the description names the debt or by picking it. Linked payments dated after the debt's "balance as of" date lower its balance. The payoff date is calculated (not editable) from the balance now and the minimum payment, so logging extra payments pulls it earlier. Status: Ahead / On track / Behind compares payments logged with minimums due since the balance date; Off track means the minimum doesn't cover interest.
 - **Setup:** income, categories, savings accounts and spending groups. It also has backup, restore and CSV export.
 
 ### Accounts and sync (Supabase)

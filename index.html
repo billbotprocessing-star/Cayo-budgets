@@ -531,12 +531,16 @@ function payoff(d){const B=debtNow(d),P=num(d.min)+num(d.extra),r=num(d.apr)/100
   return t.toLocaleDateString("en-US",{month:"short",year:"numeric"})}
 const monthsTo=ym=>{const [y,m]=String(ym).split("-").map(Number);const t=new Date();return (y-t.getFullYear())*12+(m-(t.getMonth()+1))};
 const ymLabel=ym=>{const [y,m]=String(ym).split("-").map(Number);return new Date(y,m-1,1).toLocaleDateString("en-US",{month:"short",year:"numeric"})};
-function paceMonths(d){const B=debtNow(d),P=num(d.min)+num(d.extra),r=num(d.apr)/100/12;
+function paceMonths(d){const B=debtNow(d),P=num(d.min),r=num(d.apr)/100/12;
   if(!B)return 0;if(!P||(r&&P<=B*r))return Infinity;return r?Math.ceil(-Math.log(1-r*B/P)/Math.log(1+r)):Math.ceil(B/P)}
+const monthsSince=iso=>{if(!iso)return 0;const [y,m,dd]=iso.split("-").map(Number),t=new Date();return Math.max(0,(t.getFullYear()-y)*12+(t.getMonth()+1-m)-(t.getDate()<dd?1:0))};
+function debtStatus(d){const n=paceMonths(d);if(n===Infinity)return["Off track","neg"];
+  const due=num(d.min)*monthsSince(d.asOf),paid=debtPaid(d);
+  if(due&&paid<due-0.5)return["Behind","neg"];if(paid>due+0.5&&paid>0)return["Ahead","pos"];return["On track","pos"]}
 function payoffCell(d){if(!debtNow(d))return`<b class="pos">Paid off</b>`;
   const n=paceMonths(d),date=n===Infinity?"Never":(()=>{const t=new Date();t.setMonth(t.getMonth()+n);return t.toLocaleDateString("en-US",{month:"short",year:"numeric"})})();
-  const track=d.payoff?(n<=monthsTo(d.payoff)?`<span class="tag" style="--c:var(--pos)">On track</span>`:`<span class="tag" style="--c:var(--neg)">Off track</span>`):"";
-  return `<span class="pay"><b>${esc(date)}</b>${track}</span>`}
+  const [label,c]=debtStatus(d);
+  return `<span class="pay"><b>${esc(date)}</b><span class="tag" style="--c:var(--${c})">${label}</span></span>`}
 const debtOpts=sel=>`<option value="">Not linked to a debt</option>`+S.debts.filter(d=>d.name).map(d=>`<option value="${esc(d.id)}" ${d.id===sel?"selected":""}>${esc(d.name)}</option>`).join("");
 
 V.debt=()=>{
@@ -546,8 +550,7 @@ V.debt=()=>{
     return `<tr class="dedit"><td colspan="9"><div class="dform">
     <label>Debt name ${f("name","text",'placeholder="e.g. Amex card" required')}</label>
     <label>Balance ${f("balance")}</label><label>Balance as of ${f("asOf","date")}</label>
-    <label>APR % ${f("apr")}</label><label>Minimum payment ${f("min")}</label><label>Extra payment ${f("extra")}</label>
-    <label>Target payoff ${f("payoff","month")}</label></div>
+    <label>APR % ${f("apr")}</label><label>Minimum payment ${f("min")}</label></div>
     <p class="hint" style="margin:10px 0">Use the balance from your latest statement. Payments you log <b>after</b> the “as of” date come off it automatically.</p>
     <div class="row" style="margin:0"><span>${x?`<button class="btn ghost small" data-ddel="${esc(x.id)}" style="color:var(--neg)">Delete debt</button>`:""}</span>
     <span class="row" style="margin:0"><button class="btn ghost small" data-dcancel="1">Cancel</button><button class="btn small" data-dsave="1">Save</button></span></div></td></tr>`};
@@ -556,16 +559,16 @@ V.debt=()=>{
     <td class="n">${$2(x.balance)}<div class="hint" style="margin:0;font-size:12px">as of ${esc(fmtD(x.asOf))}</div></td>
     <td class="n">${$2(debtPaid(x))}<div class="hint" style="margin:0;font-size:12px">${pays.length} payment${pays.length===1?"":"s"}</div></td>
     <td class="n"><b>${$2(now)}</b></td><td class="n ${num(x.apr)>7?"neg":""}">${x.apr==null||x.apr===""?"–":esc(num(x.apr).toFixed(2))+"%"}</td>
-    <td class="n">${$2(num(x.min)+num(x.extra))}</td><td class="n">${$2(now*num(x.apr)/100/12)}</td>
+    <td class="n">${$2(x.min)}</td><td class="n">${$2(now*num(x.apr)/100/12)}</td>
     <td>${payoffCell(x)}</td><td><button class="btn ghost small" data-dedit="${esc(x.id)}" ${DEBT_EDIT?"disabled":""}>Edit</button></td></tr>`};
   const rows=d.map(x=>DEBT_EDIT===x.id?edit(x):view(x)).join("")+(DEBT_EDIT==="new"?edit(null):"");
   return `<div class="tiles"><div class="tile" style="--c:var(--neg)"><small>Owed now</small><b>${esc($(owed))}</b><small>started at ${esc($(start))}</small></div>
   <div class="tile" style="--c:var(--pos)"><small>Paid off so far</small><b>${esc($(paid))}</b><small>from linked payments</small></div>
   <div class="tile" style="--c:var(--warn)"><small>Interest this month</small><b>${esc($(ti))}</b><small>estimated</small></div></div>
   <div class="card"><div class="row"><h2>Debt tracker</h2><button class="btn small" data-add="debts" ${DEBT_EDIT?"disabled":""}>+ Add debt</button></div>
-  <p class="hint">Link a payment to a debt on the Transactions tab and its balance goes down on its own. Interest = balance now × APR ÷ 12. Payoff date assumes the same payment every month. On track means it's paid off by your target date.</p>
-  ${d.length||DEBT_EDIT?`<div class="scroll"><table class="stack stack-lg" style="min-width:900px"><thead><tr><th>Debt</th><th class="n">Starting balance</th><th class="n">Paid since</th><th class="n">Balance now</th><th class="n">APR</th><th class="n">Monthly payment</th><th class="n">Interest / mo</th><th>Payoff</th><th></th></tr></thead><tbody>${rows}
-  ${d.length?`<tr class="tot"><td>Total</td><td class="n">${$2(start)}</td><td class="n">${$2(paid)}</td><td class="n">${$2(owed)}</td><td></td><td class="n">${$2(sum(d.map(x=>num(x.min)+num(x.extra))))}</td><td class="n">${$2(ti)}</td><td></td><td></td></tr>`:""}</tbody></table></div>`
+  <p class="hint">Link a payment to a debt on the Transactions tab and its balance goes down on its own. Interest = balance now × APR ÷ 12. The payoff date is worked out from the balance now and the minimum payment, so it moves earlier on its own when you log extra payments. <b>Ahead</b> = you've paid more than the minimums due since the balance date; <b>Behind</b> = less; <b>Off track</b> = the minimum doesn't cover the interest.</p>
+  ${d.length||DEBT_EDIT?`<div class="scroll"><table class="stack stack-lg" style="min-width:900px"><thead><tr><th>Debt</th><th class="n">Starting balance</th><th class="n">Paid since</th><th class="n">Balance now</th><th class="n">APR</th><th class="n">Minimum payment</th><th class="n">Interest / mo</th><th>Payoff date</th><th></th></tr></thead><tbody>${rows}
+  ${d.length?`<tr class="tot"><td>Total</td><td class="n">${$2(start)}</td><td class="n">${$2(paid)}</td><td class="n">${$2(owed)}</td><td></td><td class="n">${$2(sum(d.map(x=>x.min)))}</td><td class="n">${$2(ti)}</td><td></td><td></td></tr>`:""}</tbody></table></div>`
   :`<p class="empty">No debts added. Lucky you, or tap “Add debt”.</p>`}</div>
   <div class="grid2">${pie("Who I owe now",d.map(x=>({label:x.name||"Unnamed",value:debtNow(x)})))}
   <div class="card"><h3>Which debt first?</h3><table><tbody>
