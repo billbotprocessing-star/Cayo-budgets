@@ -188,41 +188,102 @@ function guess(desc,dir){
   if(dir==="in"){const inc=named(S.income);return(inc.find(x=>/pay/i.test(x.name))||inc[0]||{}).name||""}
   for(const[re,cats]of HINTS)if(re.test(desc)){const c=cats.find(ok);if(c)return c}
   return""}
-async function readStatement(file){
-  impBusy=true;impMsg=`Reading ${file.name}…`;render();
+async function readStatement(files){
+  files=[...files];const file=files[0];const imgs=files.filter(isImage);
+  impBusy=true;impMsg=imgs.length?`Getting the screenshot reader ready… (first time only, about 3 MB)`:`Reading ${file.name}…`;render();
   try{let rows;
-    if(/\.csv$/i.test(file.name)||file.type==="text/csv")rows=parseCSV(await file.text());
+    if(imgs.length){let last=0;
+      const pages=await ocrImages(imgs,(i,p)=>{const pct=Math.round((p||0)*100);if(i<0)return;if(pct-last>=10||pct===0||pct===100){last=pct;const el=view.querySelector(".imp-status");if(el)el.textContent=`Reading screenshot ${i+1} of ${imgs.length}… ${pct}%`}});
+      rows=parseScreens(pages);
+      if(!rows.length)throw new Error("Couldn't find transactions in that screenshot. Make sure the dates, names and amounts are clear and not cut off, or try a PDF or CSV from your bank.")}
+    else if(/\.csv$/i.test(file.name)||file.type==="text/csv")rows=parseCSV(await file.text());
     else{const lines=await pdfLines(file);
       if(lines.join("").replace(/\s/g,"").length<80)throw new Error("This PDF has no readable text — it's probably a scanned image. Download the CSV version from your bank instead.");
       rows=parseStatement(lines)}
     if(!rows.length)throw new Error("Couldn't find any transactions in that file. If your bank offers a CSV download, try that instead.");
-    IMP={file:file.name,rows:rows.map(r=>{const xfer=XFER_RE.test(r.desc);
+    IMP={file:imgs.length>1?`${imgs.length} screenshots`:file.name,shots:!!imgs.length,rows:rows.map(r=>{const xfer=XFER_RE.test(r.desc);
       const dup=S.tx.some(t=>t.date===r.date&&Math.abs(num(t.amount)-r.amount)<.005&&(keyOf(t.desc)===keyOf(r.desc)||t.desc===r.desc));
-      return{...r,cat:xfer?"":guess(r.desc,r.dir),on:!xfer&&!dup,note:dup?"Already added":xfer?"Looks like a transfer or card payment":""}})};
+      return{...r,cat:xfer?"":guess(r.desc,r.dir),on:!xfer&&!dup,note:dup?"Already added":xfer?"Looks like a transfer or card payment":r.noDate?"No date found, please check":""}})};
     impMsg="";
   }catch(e){IMP=null;impMsg=/password/i.test(e&&e.name||"")?"This PDF is password-protected. Open it, save a copy without a password, and try again.":(e&&e.message&&!/import|fetch|module/i.test(e.message)?e.message:"Couldn't read that file. Check your internet connection (the PDF reader loads once) or try the CSV version.");console.error(e)}
   impBusy=false;render()}
+// ---------- screenshots: on-device text recognition (Tesseract, served from this site)
+const TESS="/vendor/tesseract/";
+let tessLoad=null;
+function loadTess(){if(window.Tesseract)return Promise.resolve(window.Tesseract);
+  return tessLoad||(tessLoad=new Promise((ok,no)=>{const sc=document.createElement("script");sc.src=TESS+"tesseract.min.js";sc.onload=()=>ok(window.Tesseract);sc.onerror=()=>{tessLoad=null;no(new Error("Couldn't load the screenshot reader. Check your internet connection and try again."))};document.head.appendChild(sc)}))}
+const isImage=f=>/^image\//.test(f.type)||/\.(png|jpe?g|webp|gif|bmp|heic)$/i.test(f.name);
+async function prepImage(file){ // grayscale, flip dark-mode screenshots to dark-on-light, enlarge small ones
+  let bmp;try{bmp=await createImageBitmap(file)}catch(e){throw new Error(`Couldn't open ${file.name}. Use a PNG or JPG screenshot.`)}
+  const k=Math.min(2,Math.max(1,1400/bmp.width)),c=document.createElement("canvas");c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+  const g=c.getContext("2d",{willReadFrequently:true});g.imageSmoothingQuality="high";g.drawImage(bmp,0,0,c.width,c.height);bmp.close&&bmp.close();
+  const im=g.getImageData(0,0,c.width,c.height),d=im.data;let sum=0;
+  for(let i=0;i<d.length;i+=4){const y=.299*d[i]+.587*d[i+1]+.114*d[i+2];d[i]=d[i+1]=d[i+2]=y;sum+=y}
+  if(sum/(d.length/4)<110)for(let i=0;i<d.length;i+=4){d[i]=d[i+1]=d[i+2]=255-d[i]}
+  g.putImageData(im,0,0);return c}
+async function ocrImages(files,progress){
+  const T=await loadTess(),base=location.origin+TESS;
+  let cur=0;const worker=await T.createWorker("eng",1,{workerPath:base+"worker.min.js",corePath:base+"core",langPath:base+"lang",workerBlobURL:false,
+    logger:m=>{if(m.status==="recognizing text")progress(cur,m.progress);else if(/loading|initializ/.test(m.status||""))progress(-1,m.progress)}});
+  await worker.setParameters({tessedit_pageseg_mode:"6",preserve_interword_spaces:"1"});
+  const out=[];
+  try{for(cur=0;cur<files.length;cur++){progress(cur,0);const canvas=await prepImage(files[cur]);const {data}=await worker.recognize(canvas);out.push(String(data.text||"").split(/\r?\n/));canvas.width=canvas.height=0}}
+  finally{await worker.terminate()}
+  return out}
+const WEEKDAY="(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\\.?,?\\s+";
+const HDR_MON=new RegExp(`^(?:${WEEKDAY})?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?$`,"i");
+const SMONEY=/([+-])?\s?\$?\s?(\d{1,3}(?:,\d{3})*\.\d{2})\b/g;
+const SCREEN_SKIP=/available|balance|current|pending$|^pending\b|^search|^transactions?$|recent activity|see all|statement|^filter|^\d{1,2}:\d{2}(\s?[ap]m)?$|account ending|routing|^(checking|savings)\b.*\d{4}$/i;
+function yearFor(mo){const t=new Date();return mo>t.getMonth()+2?t.getFullYear()-1:t.getFullYear()}
+function screenDate(t){const now=new Date();
+  if(/^today\b/i.test(t))return isoToday();
+  if(/^yesterday\b/i.test(t)){now.setDate(now.getDate()-1);return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`}
+  let m=t.match(HDR_MON);if(m){const mo=MON[m[1].toLowerCase()];return isoD(m[3]?+m[3]:yearFor(mo),mo,+m[2])}
+  m=t.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/);if(m){let y=m[3]?+m[3]:yearFor(+m[1]);if(y<100)y+=2000;return isoD(y,+m[1],+m[2])}
+  return null}
+const LABELS=/^(food( & drink)?|drink|groceries|grocery|dining|restaurants?|entertainment|utilities|bills?( & utilities)?|pets?|gas|fuel|auto|transport(ation)?|travel|shopping|general merchandise|merchandise|health|medical|personal|personal care|services?|fees?|other|misc(ellaneous)?|income|deposit|paycheck|transfer|payment|subscriptions?|home|housing|rent|education|gifts?|charity|insurance|pending|posted|debit|credit|purchase)$/i;
+const isLabel=t=>{const x=t.trim().replace(/\s+/g," ");return LABELS.test(x)||[...S.expenses,...S.income,...S.savings].some(e=>e.name&&e.name.toLowerCase()===x.toLowerCase())||S.groups.some(g=>g.toLowerCase()===x.toLowerCase())};
+function parseScreens(pages){
+  const rows=[];
+  for(const lines of pages){let cur=null,pend=null;
+    for(let raw of lines){let L=String(raw).replace(/[—–−]/g,"-").replace(/\bS(?=\d{1,3}(?:,\d{3})*\.\d{2}\b)/g,"$").replace(/\s{2,}/g," ").trim();
+      if(!L||L.length<2){continue}
+      const hd=screenDate(L);if(hd){cur=hd;pend=null;continue}
+      if(SCREEN_SKIP.test(L)){continue}
+      const dm=L.match(DATE_RE),money=[...L.matchAll(SMONEY)].filter(x=>/[$+-]/.test(x[0])||/\.\d{2}$/.test(x[2]));
+      if(!money.length){if(/[a-z]{3}/i.test(L)&&!/^[\d\s.,$:/-]+$/.test(L))pend=L;continue}
+      const a=money[0],v=parseFloat(a[2].replace(/,/g,""));if(!v){continue}
+      let date=cur,desc=L.slice(0,a.index);
+      if(dm){const mo=dm[1]?+dm[1]:MON[dm[4].slice(0,3).toLowerCase()],dd=dm[1]?+dm[2]:+dm[5];let y=dm[3]?+dm[3]:dm[6]?+dm[6]:yearFor(mo);if(y<100)y+=2000;
+        if(mo>=1&&mo<=12&&dd>=1&&dd<=31){date=isoD(y,mo,dd);desc=desc.slice(dm[0].length)}}
+      desc=desc.replace(SMONEY," ").replace(/[|•·]+/g," ").replace(/\s{2,}/g," ").trim();
+      if(!/[a-z]{2}/i.test(desc)||(pend&&isLabel(desc)))desc=pend||desc;
+      pend=null;if(!desc)continue;
+      const dir=a[1]==="-"?"out":a[1]==="+"?"in":(IN_RE.test(desc)?"in":"out");
+      rows.push({date:date||isoToday(),desc:maskNums(desc),amount:v,dir,noDate:!date})}}
+  const seen=new Set();return rows.filter(r=>{const k=r.date+"|"+r.amount.toFixed(2)+"|"+keyOf(r.desc);if(seen.has(k))return false;seen.add(k);return true})} // overlapping screenshots
 const IMP_ACK="cayo-import-warning-ok";
 function openImport(){const pick=()=>document.getElementById("imp").click();
   let ok=false;try{ok=localStorage.getItem(IMP_ACK)==="1"}catch(e){}
   if(ok)return pick();
   ask("Before you upload a statement",
-    "How it works: the file is read on this device, in your browser. Only the transactions you approve are saved (date, description, amount). The file is never uploaded or kept.\n\nSafeguards: account, card and routing numbers in descriptions are hidden as ••••1234, and the app can only send data to your own account.\n\nPlease don't upload documents that contain sensitive information like full bank account or routing numbers, card numbers or your Social Security number. The safest choice is a transactions-only CSV from your bank.",
+    "How it works: the file or screenshot is read on this device, in your browser. Only the transactions you approve are saved (date, description, amount). The file is never uploaded or kept.\n\nSafeguards: account, card and routing numbers in descriptions are hidden as ••••1234, and the app can only send data to your own account.\n\nPlease don't upload documents that contain sensitive information like full bank account or routing numbers, card numbers or your Social Security number. For screenshots, crop out your account number and balance first. The safest choice is a transactions-only CSV from your bank.",
     ()=>{try{localStorage.setItem(IMP_ACK,"1")}catch(e){}pick()},"I understand, choose file","Cancel")}
 function importCard(){
   const intro=`<div class="card" style="border:2px dashed var(--lav)"><div class="row"><div><h2>Import a bank statement</h2>
-  <p class="hint" style="margin:4px 0 0">Upload a PDF statement or a CSV download from your bank or credit card. You'll check every transaction before it's added.</p></div>
-  <button class="btn" id="impBtn" type="button" ${impBusy?"disabled":""}>${impBusy?"Reading…":"Choose statement"}</button><input id="imp" type="file" accept=".pdf,.csv,application/pdf,text/csv" hidden></div>
+  <p class="hint" style="margin:4px 0 0">Upload a PDF statement, a CSV download, or screenshots of your banking app (you can pick several). You'll check every transaction before it's added.</p></div>
+  <button class="btn" id="impBtn" type="button" ${impBusy?"disabled":""}>${impBusy?"Reading…":"Choose statement"}</button><input id="imp" type="file" accept=".pdf,.csv,application/pdf,text/csv,image/*" multiple hidden></div>
   <div class="warnbox" role="note"><b>Before you upload: protect your banking information</b>
-  <ul><li><b>How it works:</b> the file is read on this device, inside your browser. Only the date, description and amount of the transactions you approve are saved to your account. The file itself is never uploaded, stored or kept after it's read.</li>
+  <ul><li><b>How it works:</b> the file or screenshot is read on this device, inside your browser. Only the date, description and amount of the transactions you approve are saved to your account. The file itself is never uploaded, stored or kept after it's read.</li>
   <li><b>Safeguards:</b> long numbers in descriptions (account, card and routing numbers) are hidden as ••••1234 before anything is saved, and the app can only send data to your own account.</li>
   <li><b>Please don't upload documents with sensitive information</b> such as full bank account or routing numbers, card numbers or your Social Security number. Safeguards reduce risk but can't catch everything.</li>
+  <li><b>Screenshots:</b> crop out your account number and balance before uploading, and include only the list of transactions.</li>
   <li><b>Safest option:</b> download a <b>transactions-only CSV</b> from your bank's website, or black out account details before uploading. Delete the file from your device when you're done.</li></ul></div>
-  ${impMsg?`<p class="status" style="margin:12px 0 0">${esc(impMsg)}</p>`:""}</div>`;
+  ${impMsg?`<p class="status imp-status" style="margin:12px 0 0">${esc(impMsg)}</p>`:""}</div>`;
   if(!IMP)return intro;
   const R=IMP.rows,on=R.filter(r=>r.on),miss=on.filter(r=>!r.cat).length;
   const opts=v=>`<option value="">Pick a category…</option>`+[["Income",S.income],["Expenses",S.expenses],["Savings",S.savings]].map(([l,a])=>{const n=named(a);return n.length?`<optgroup label="${l}">${n.map(x=>`<option ${x.name===v?"selected":""}>${esc(x.name)}</option>`).join("")}</optgroup>`:""}).join("");
-  return `<div class="card" style="border:2px solid var(--lav)"><div class="row"><div><h2>Review ${R.length} transactions</h2><p class="hint" style="margin:4px 0 0">From ${esc(IMP.file)}. Uncheck anything you don't want. Categories are guesses: fix any that are wrong and the app remembers next time.</p></div>
+  return `<div class="card" style="border:2px solid var(--lav)"><div class="row"><div><h2>Review ${R.length} transactions</h2><p class="hint" style="margin:4px 0 0">From ${esc(IMP.file)}.${IMP.shots?" Screenshots are read by text recognition, so double-check names, amounts and dates.":""} Uncheck anything you don't want. Categories are guesses: fix any that are wrong and the app remembers next time.</p></div>
   <div class="row" style="margin:0"><button class="btn ghost small" data-imp="all">Select all</button><button class="btn ghost small" data-imp="none">Select none</button></div></div>
   <div class="scroll"><table class="edit stack stack-lg" style="min-width:760px;table-layout:fixed"><colgroup><col style="width:44px"><col style="width:160px"><col><col style="width:110px"><col style="width:200px"><col style="width:170px"></colgroup><thead><tr><th></th><th>Date</th><th>Description</th><th class="n">Amount</th><th>Category</th><th>Note</th></tr></thead><tbody>
   ${R.map((r,i)=>`<tr style="${r.on?"":"opacity:.5"}"><td><input type="checkbox" data-ik="${i}.on" ${r.on?"checked":""} style="width:22px;min-height:22px" aria-label="Include"></td>
@@ -354,7 +415,7 @@ view.addEventListener("click",e=>{const b=e.target.closest("button,[data-add]");
   else if(b.id==="cp"){navigator.clipboard.writeText(JSON.stringify(S)).then(()=>document.getElementById("dmsg").textContent="Copied! Paste it into a note to keep it safe.",()=>document.getElementById("dmsg").textContent="Couldn't copy here — try the Back up button.")}
   else if(b.id==="reset"){ask("Clear everything?","This deletes all transactions and setup numbers and starts a fresh blank template. Back up first if you might want them.",()=>{S=DEFAULT();if(USER)S._owner=USER.id;save();render()})}});
 view.addEventListener("change",e=>{const el=e.target;
-  if(el.id==="imp"&&el.files[0]){const f=el.files[0];el.value="";readStatement(f);return}
+  if(el.id==="imp"&&el.files[0]){const f=[...el.files];el.value="";readStatement(f);return}
   if(el.dataset.ik&&IMP){const[i,f]=el.dataset.ik.split(".");const r=IMP.rows[+i];
     r[f]=f==="on"?el.checked:f==="amount"?num(el.value):el.value;
     if(f==="cat"&&el.value){const k=keyOf(r.desc);IMP.rows.forEach(o=>{if(o!==r&&!o.cat&&k&&keyOf(o.desc)===k)o.cat=el.value})}

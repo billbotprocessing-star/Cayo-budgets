@@ -8,6 +8,7 @@ A friendly yearly budget app, plus a matching Excel template and a printable pap
 |---|---|
 | `index.html`, `head.js`, `app.js` | The web app (no framework) |
 | `vendor/pdfjs/` | pdf.js 6.2.108 (Apache-2.0), served from this site |
+| *(build)* `vendor/tesseract/` | tesseract.js 5.1.1 + core + English data (Apache-2.0), copied from npm at build time for on-device screenshot reading |
 | `tools/build-site.mjs`, `package.json` | Netlify build: copies the app + supabase-js 2.45.4 from npm into `dist/` |
 | `netlify.toml` | Netlify build settings and security headers |
 | `templates/2027 Budget Template.xlsx` | Blank Excel template with all formulas and pie charts |
@@ -55,6 +56,7 @@ The planner script uses the DejaVu Sans fonts (`/usr/share/fonts/truetype/dejavu
 
 - **No third-party code at runtime.** pdf.js lives in `vendor/`, and supabase-js is copied from npm at an exact version during the Netlify build. Both are served from the app's own domain.
 - **Content-Security-Policy** (in `netlify.toml`): scripts only from this site, no inline or eval'd code, network calls only to this app's Supabase project. The page can't be framed. HSTS, nosniff and a locked-down Permissions-Policy are also set.
+- **Screenshot imports** use on-device text recognition (Tesseract in a Web Worker, single-block mode). Dark screenshots are inverted first, date headers like "Today" and "Mon, Nov 24" are understood, balance and account lines are skipped, and rows repeated across overlapping screenshots are removed. The CSP allows `'wasm-unsafe-eval'` only so this WebAssembly engine can run.
 - **Statement imports** are read in the browser and never uploaded. The file is released as soon as it's read, and runs of 6+ digits in descriptions (account, card, routing and ID numbers) are masked to `••••1234` before anything is shown or saved.
 - **Data access:** row-level security means each signed-in person can only read or write their own `budgets` row.
 - To update a library, change the version in `package.json` / `tools/build-site.mjs` (supabase-js) or replace the files in `vendor/pdfjs/` (pdf.js).
