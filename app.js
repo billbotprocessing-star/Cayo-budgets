@@ -202,10 +202,22 @@ async function readStatement(file){
     impMsg="";
   }catch(e){IMP=null;impMsg=/password/i.test(e&&e.name||"")?"This PDF is password-protected. Open it, save a copy without a password, and try again.":(e&&e.message&&!/import|fetch|module/i.test(e.message)?e.message:"Couldn't read that file. Check your internet connection (the PDF reader loads once) or try the CSV version.");console.error(e)}
   impBusy=false;render()}
+const IMP_ACK="cayo-import-warning-ok";
+function openImport(){const pick=()=>document.getElementById("imp").click();
+  let ok=false;try{ok=localStorage.getItem(IMP_ACK)==="1"}catch(e){}
+  if(ok)return pick();
+  ask("Before you upload a statement",
+    "How it works: the file is read on this device, in your browser. Only the transactions you approve are saved (date, description, amount). The file is never uploaded or kept.\n\nSafeguards: account, card and routing numbers in descriptions are hidden as ••••1234, and the app can only send data to your own account.\n\nPlease don't upload documents that contain sensitive information like full bank account or routing numbers, card numbers or your Social Security number. The safest choice is a transactions-only CSV from your bank.",
+    ()=>{try{localStorage.setItem(IMP_ACK,"1")}catch(e){}pick()},"I understand, choose file","Cancel")}
 function importCard(){
   const intro=`<div class="card" style="border:2px dashed var(--lav)"><div class="row"><div><h2>Import a bank statement</h2>
-  <p class="hint" style="margin:4px 0 0">Upload a PDF statement or a CSV download from your bank or credit card. It's read right here in your browser and never uploaded anywhere, the file is forgotten as soon as it's read, and account numbers are hidden (••••1234) before anything is saved. You'll check everything before it's added.</p></div>
-  <label class="btn" style="display:inline-flex;align-items:center;cursor:pointer">${impBusy?"Reading…":"Choose statement"}<input id="imp" type="file" accept=".pdf,.csv,application/pdf,text/csv" hidden ${impBusy?"disabled":""}></label></div>
+  <p class="hint" style="margin:4px 0 0">Upload a PDF statement or a CSV download from your bank or credit card. You'll check every transaction before it's added.</p></div>
+  <button class="btn" id="impBtn" type="button" ${impBusy?"disabled":""}>${impBusy?"Reading…":"Choose statement"}</button><input id="imp" type="file" accept=".pdf,.csv,application/pdf,text/csv" hidden></div>
+  <div class="warnbox" role="note"><b>Before you upload: protect your banking information</b>
+  <ul><li><b>How it works:</b> the file is read on this device, inside your browser. Only the date, description and amount of the transactions you approve are saved to your account. The file itself is never uploaded, stored or kept after it's read.</li>
+  <li><b>Safeguards:</b> long numbers in descriptions (account, card and routing numbers) are hidden as ••••1234 before anything is saved, and the app can only send data to your own account.</li>
+  <li><b>Please don't upload documents with sensitive information</b> such as full bank account or routing numbers, card numbers or your Social Security number. Safeguards reduce risk but can't catch everything.</li>
+  <li><b>Safest option:</b> download a <b>transactions-only CSV</b> from your bank's website, or black out account details before uploading. Delete the file from your device when you're done.</li></ul></div>
   ${impMsg?`<p class="status" style="margin:12px 0 0">${esc(impMsg)}</p>`:""}</div>`;
   if(!IMP)return intro;
   const R=IMP.rows,on=R.filter(r=>r.on),miss=on.filter(r=>!r.cat).length;
@@ -474,6 +486,7 @@ function commitEdit(){
     S[SE]=rows}
   SE=null;SD=null;save();render()}
 view.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.id==="impBtn"){openImport();return}
   if(b.dataset.sedit){startEdit(b.dataset.sedit);render();return}
   if(b.dataset.scancel){SE=null;SD=null;render();return}
   if(b.dataset.ssave){commitEdit();return}
