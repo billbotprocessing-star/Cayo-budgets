@@ -360,7 +360,7 @@ V.savings=()=>{
   <tr class="tot"><td>Total</td><td class="n">${$(T("end"))}</td><td class="n">${$(T("actual"))}</td><td class="n">${$(T("plan"))}</td><td class="n">${$(T("actual")-T("plan"))}</td></tr></tbody></table></div>
   ${pie("Where my savings live (projected year-end)",rows.map(r=>({label:r.x.name,value:r.end})))}</div>`};
 
-function dataCard(){return `<div class="card"><h3>Your data</h3><p class="hint">${USER?`Signed in as <b>${esc(USER.email)}</b>. Every change saves to your account automatically.`:`Not signed in: this budget lives only in this browser. <button class="linkbtn" id="gosign">Sign in to sync it</button>`}</p><p class="hint">Back up to a file, restore it on another device, or start fresh.</p>
+function dataCard(){return `<div class="card"><h3>Your data</h3><p class="hint">${USER?`Signed in as <b>${esc(USER.email)}</b>. Every change saves to your account automatically.`:`Not signed in: this budget lives only in this browser. <button class="linkbtn" id="gosign">Sign in to sync it</button>`}</p><p class="hint">Back up to a file, restore it on another device, or start fresh.</p>${(()=>{const l=snapshots();return l.length?`<div class="snaps"><b>Saved copies on this device</b><p class="hint" style="margin:2px 0 8px">Made automatically before this device's budget was replaced. Restoring one makes it your current budget (the current one is saved as a copy first).</p>${l.map((x,i)=>`<div class="snap"><span>${esc(when(x.at))} · ${esc(x.reason)} · ${esc(x.year)} budget, ${x.n} transaction${x.n===1?"":"s"}</span><button class="btn ghost small" data-snap="${i}">Restore</button></div>`).join("")}</div>`:""})()}
   <div class="row" style="justify-content:flex-start"><button class="btn" id="bk">Back up (.json)</button><button class="btn ghost" id="csv">Export transactions (.csv)</button>
   <label class="btn ghost" style="display:inline-flex;align-items:center">Restore backup<input id="rs" type="file" accept=".json,application/json" hidden></label>
   <button class="btn ghost" id="cp">Copy backup text</button><button class="btn ghost" id="reset" style="color:var(--red)">Clear everything</button></div><p id="dmsg" class="hint"></p></div>`}
@@ -373,9 +373,9 @@ function render(){
   document.body.classList.toggle("locked",GATE!=="app");showSync();
   if(GATE!=="app"){view.innerHTML=GATE==="boot"?`<p class="empty">Loading your budget…</p>`:V.login();return}
   const c=cur();document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+c));
-  try{view.innerHTML=V[c]()}catch(e){view.innerHTML=`<p class="empty">Something went wrong drawing this tab. Try Setup → Back up, then Clear everything.</p>`;console.error(e)}
+  try{view.innerHTML=(NOTE?`<p class="status">${esc(NOTE)}</p>`:"")+V[c]()}catch(e){view.innerHTML=`<p class="empty">Something went wrong drawing this tab. Try Setup → Back up, then Clear everything.</p>`;console.error(e)}
 }
-addEventListener("hashchange",()=>{render();scrollTo(0,0)});
+addEventListener("hashchange",()=>{NOTE="";render();scrollTo(0,0)});
 msel.addEventListener("change",()=>{M=+msel.value;render()});
 
 const dlg=document.getElementById("dlg");
@@ -416,7 +416,7 @@ view.addEventListener("click",e=>{const b=e.target.closest("button,[data-add]");
     a.href=url;a.download=isC?`transactions-${S.year}.csv`:`budget-backup-${S.year}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
     document.getElementById("dmsg").textContent="Download started. If nothing happened, use “Copy backup text” instead."}
   else if(b.id==="cp"){navigator.clipboard.writeText(JSON.stringify(S)).then(()=>document.getElementById("dmsg").textContent="Copied! Paste it into a note to keep it safe.",()=>document.getElementById("dmsg").textContent="Couldn't copy here — try the Back up button.")}
-  else if(b.id==="reset"){ask("Clear everything?","This deletes all transactions and setup numbers and starts a fresh blank template. Back up first if you might want them.",()=>{S=DEFAULT();if(USER)S._owner=USER.id;save();render()})}});
+  else if(b.id==="reset"){ask("Clear everything?","This deletes all transactions and setup numbers and starts a fresh blank template. Back up first if you might want them.",()=>{snapshot("Before clearing everything");const seen=S._cloudSeen;S=DEFAULT();if(USER)S._owner=USER.id;S._cloudSeen=seen;save();render()})}});
 view.addEventListener("change",e=>{const el=e.target;
   if(el.id==="imp"&&el.files[0]){const f=[...el.files];el.value="";readStatement(f);return}
   if(el.dataset.ik&&IMP){const[i,f]=el.dataset.ik.split(".");const r=IMP.rows[+i];
@@ -425,7 +425,7 @@ view.addEventListener("change",e=>{const el=e.target;
     render()}});
 view.addEventListener("change",e=>{if(e.target.id!=="rs")return;const f=e.target.files[0];if(!f)return;
   f.text().then(t=>{const d=JSON.parse(t);if(!d||!Array.isArray(d.tx)||!Array.isArray(d.expenses))throw 0;
-    ask("Restore this backup?","It replaces everything currently in this budget.",()=>{const o=S._owner;S=ensureIds(Object.assign(DEFAULT(),d));S._owner=o;save();render()})})
+    ask("Restore this backup?","It replaces everything currently in this budget.",()=>{const o=S._owner;snapshot("Before restoring a backup file");const seen=S._cloudSeen;S=ensureIds(Object.assign(DEFAULT(),d));S._owner=o;S._cloudSeen=seen;save();render()})})
   .catch(()=>{document.getElementById("dmsg").textContent="That file isn't a budget backup."})});
 // ---------- debts: view/edit mode + payments linked from transactions
 let DEBT_EDIT=null,DRAFT=null;
@@ -538,8 +538,22 @@ V.setup=()=>{
 
 function startEdit(sec){SE=sec;
   SD=sec==="general"?{year:S.year,start:S.start}:sec==="groups"?S.groups.map((v,i)=>({v,k:i})):S[sec].map((x,i)=>({...x,__k:i}))}
+let NOTE="";
+async function switchYear(ny,start){
+  clearTimeout(pushT);pushT=null;if(USER&&SYNC==="saving")await push();
+  snapshot(`Your ${S.year} budget, before switching to ${ny}`);
+  try{localStorage.setItem(KEY+"-y"+S.year,JSON.stringify(S))}catch(e){}
+  let next=null;
+  try{if(USER){const r=await pull(ny);if(r){next=fromCloud(r.data);next._cloudSeen=num(r.data._updated)}}
+    else{const l=JSON.parse(localStorage.getItem(KEY+"-y"+ny)||"null");if(l)next=fromCloud(l)}}catch(e){NOTE="Couldn't reach your account to switch years. Nothing was changed.";SE=null;SD=null;render();return}
+  const o=S;SE=null;SD=null;
+  if(next){S=next;S._owner=o._owner;NOTE=`Switched to your ${ny} budget. Your ${o.year} budget is still saved; change the year back to return to it.`;saveLocal()}
+  else{S=ensureIds({...DEFAULT(),groups:o.groups,income:o.income,expenses:o.expenses,savings:o.savings,debts:o.debts,rules:o.rules,year:ny,start,tx:[],_owner:o._owner,_cloudSeen:0});
+    NOTE=`Started a new ${ny} budget with the same categories and accounts (no transactions yet). Your ${o.year} budget is still saved; change the year back to return to it.`;save()}
+  M=(new Date().getFullYear()===ny)?new Date().getMonth()+1:S.start;render()}
 function commitEdit(){
-  if(SE==="general"){S.year=Number(SD.year)||S.year;S.start=Math.min(12,Math.max(1,Number(SD.start)||1))}
+  if(SE==="general"){const ny=Number(SD.year)||S.year,st=Math.min(12,Math.max(1,Number(SD.start)||1));
+    if(ny!==S.year){switchYear(ny,st);return}S.start=st}
   else if(SE==="groups"){const rows=SD.map(r=>({...r,v:String(r.v||"").trim()})).filter(r=>r.v);
     rows.forEach(r=>{const old=S.groups[r.k];if(r.k!=null&&old&&old!==r.v)S.expenses.forEach(x=>{if(x.group===old)x.group=r.v})});
     S.groups=rows.map(r=>r.v)}
@@ -550,6 +564,10 @@ function commitEdit(){
     S[SE]=rows}
   SE=null;SD=null;save();render()}
 view.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.snap!=null){const x=snapshots()[+b.dataset.snap];if(!x)return;
+    ask("Restore this copy?",`This makes the ${x.year} budget from ${when(x.at)} (${x.n} transactions) your current budget and saves it to your account. Your current budget is kept as a copy first.`,
+      ()=>{snapshot("Before restoring an earlier copy");const seen=x.year===S.year?S._cloudSeen:undefined,own=S._owner;S=fromCloud(x.data);S._owner=own;
+        if(seen!=null)S._cloudSeen=seen;else delete S._cloudSeen;NOTE=`Restored the copy from ${when(x.at)}.`;save();render();if(USER&&seen==null)resolveConflictIfNeeded()},"Restore");return}
   if(b.id==="impBtn"){openImport();return}
   if(b.dataset.sedit){startEdit(b.dataset.sedit);render();return}
   if(b.dataset.scancel){SE=null;SD=null;render();return}
@@ -576,8 +594,8 @@ const fromCloud=d=>{const o=Object.assign(DEFAULT(),d);o.rules=o.rules||{};retur
 
 function showSync(){
   const el=document.getElementById("sync"),ac=document.getElementById("acct"),foot=document.getElementById("foot");
-  const label={saving:"Saving…",saved:"Saved",offline:"Offline: saved on this device",error:"Not synced",local:"Device only"}[SYNC]||"";
-  el.hidden=GATE!=="app"||!label;el.textContent=label;el.className="chip"+(/offline|error|local/.test(SYNC)?" warn":SYNC==="saved"?" ok":"");
+  const label={saving:"Saving…",saved:"Saved",offline:"Offline: saved on this device",error:"Not synced",conflict:"Needs your choice",local:"Device only"}[SYNC]||"";
+  el.hidden=GATE!=="app"||!label;el.textContent=label;el.className="chip"+(/offline|error|local|conflict/.test(SYNC)?" warn":SYNC==="saved"?" ok":"");
   ac.hidden=GATE!=="app";ac.textContent=USER?"Sign out":"Sign in";
   foot.innerHTML=USER?"Your budget saves to your account and syncs across your devices. Use <b>Setup → Back up</b> for an extra copy any time."
     :"This budget is saved in this browser only. Sign in to keep it safe and use it on your other devices."}
@@ -585,11 +603,35 @@ function showSync(){
 function loadLib(){return new Promise((ok,no)=>{if(window.supabase)return ok();const sc=document.createElement("script");
   sc.src=SUPA_LIB;sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)})}
 
+const SNAP_KEY=KEY+"-snapshots";
+const snapshots=()=>{try{return JSON.parse(localStorage.getItem(SNAP_KEY)||"[]")}catch(e){return[]}};
+function snapshot(reason,data=S){try{if(!data||!hasContent(data))return;const l=snapshots(),d=JSON.parse(JSON.stringify(data));
+  if(l[0]&&JSON.stringify(l[0].data)===JSON.stringify(d))return;
+  l.unshift({at:Date.now(),reason,year:d.year,n:d.tx.length,data:d});localStorage.setItem(SNAP_KEY,JSON.stringify(l.slice(0,8)))}catch(e){}}
+const when=ms=>ms?new Date(ms).toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"an unknown time";
+const sameBudget=(a,b)=>{const c=o=>JSON.stringify({...o,_owner:0,_updated:0,_cloudSeen:0});return c(a)===c(b)};
+let conflictOpen=false;
+async function resolveConflict(cloud){
+  if(conflictOpen)return;conflictOpen=true;
+  if(!cloud){try{const r=await pull(S.year);if(!r){conflictOpen=false;return push(true)}cloud=fromCloud(r.data)}catch(e){conflictOpen=false;return}}
+  SYNC="conflict";showSync();
+  ask("Two different versions of your budget",
+    `Your ${cloud.year} budget was changed on another device (last saved ${when(cloud._updated)}), and this device has changes that aren't in your account yet (last edited ${when(S._updated)}).\n\nWhich version do you want to keep? The other one is saved as a copy on this device, so you can restore it later from Setup → Your data.`,
+    ()=>{conflictOpen=false;snapshot("This device's version, before loading the other device's");S=cloud;S._owner=USER.id;S._cloudSeen=num(cloud._updated);saveLocal();SYNC="saved";render()},
+    "Use the other device's version","Keep this device's version",
+    ()=>{conflictOpen=false;snapshot("The other device's version, before keeping this one",cloud);S._cloudSeen=num(cloud._updated);push(true)})}
+async function resolveConflictIfNeeded(){try{const r=await pull(S.year);if(r)S._cloudSeen=num(r.data._updated);push(true)}catch(e){}}
 function queuePush(){if(!USER)return;SYNC="saving";showSync();clearTimeout(pushT);pushT=setTimeout(push,900)}
-async function push(){
-  if(!USER)return;if(pushing){again=true;return}pushing=true;pushT=null;
+async function push(force){
+  if(!USER||conflictOpen)return;if(pushing){again=true;return}pushing=true;pushT=null;
   const snap=JSON.parse(JSON.stringify(S));
+  if(!force){ // never overwrite a version saved by another device since this one last synced
+    const {data:r,error:e0}=await supa.from("budgets").select("u:data->_updated").eq("year",snap.year).maybeSingle();
+    if(e0){pushing=false;SYNC=navigator.onLine===false?"offline":"error";showSync();return}
+    if(r&&num(r.u)&&num(r.u)!==num(S._cloudSeen)){pushing=false;again=false;resolveConflict();return}}
+  snap._cloudSeen=snap._updated;
   const {error}=await supa.from("budgets").upsert({user_id:USER.id,year:snap.year,data:snap},{onConflict:"user_id,year"});
+  if(!error&&S.year===snap.year){S._cloudSeen=snap._updated;saveLocal()}
   pushing=false;SYNC=error?(navigator.onLine===false?"offline":"error"):"saved";if(error)console.error(error);showSync();
   if(again){again=false;push()}}
 async function pull(year){
@@ -607,14 +649,13 @@ async function doSignIn(user){
     if(!mine){S=DEFAULT()}                                   // someone else's budget was cached on this device
     const remote=await pull(S.year);
     const finish=()=>{S._owner=user.id;saveLocal();GATE="app";SYNC="saved";render()};
-    if(!remote){S._owner=user.id;finish();await push();return}   // first sign-in: upload what's on this device
-    const cloud=fromCloud(remote.data);
-    if(S._owner===user.id||!hasContent(S)||JSON.stringify({...S,_owner:0,_updated:0})===JSON.stringify({...cloud,_owner:0,_updated:0})){
-      if(S._owner===user.id&&num(S._updated)>num(cloud._updated)){finish();push()}  // this device has newer unsynced edits
-      else{S=cloud;finish()}return}
-    GATE="app";render();
-    ask("Which budget should we keep?",`Your account already has a saved ${cloud.year} budget, and this device has a different one that was made before you signed in.`,
-      ()=>{S=cloud;finish()},"Use my account's budget","Use this device's budget",()=>{finish();push()});
+    if(!remote){S._owner=user.id;finish();await push(true);return}   // first sign-in: upload what's on this device
+    const cloud=fromCloud(remote.data),seen=num(cloud._updated);
+    const dirty=hasContent(S)&&!sameBudget(S,cloud)&&num(S._updated)>num(S._cloudSeen); // edits here the account doesn't have
+    const moved=seen!==num(S._cloudSeen);                                               // account changed since this device last synced
+    if(!dirty){if(hasContent(S)&&!sameBudget(S,cloud))snapshot("Before loading your account's copy");S=cloud;S._cloudSeen=seen;finish();return}
+    if(!moved){finish();push();return}                                                  // safe: account unchanged, send this device's edits
+    S._owner=user.id;saveLocal();GATE="app";render();resolveConflict(cloud);
   }catch(e){console.error(e);GATE="app";SYNC="error";render()}}
 
 function signedOut(){USER=null;if(getMode()!=="local"){GATE="login"}SYNC=getMode()==="local"?"local":"";render()}
@@ -660,11 +701,14 @@ document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)r
   else if(t.id==="resend"){sentTo="";loginMsg="";render()}
   else if(t.id==="gosign"||(t.id==="acct"&&!USER)){if(!supa){loginMsg="The sign-in service isn't reachable right now. Your budget is still saved on this device.";}setMode(null);GATE="login";render()}
   else if(t.id==="acct"&&USER){ask("Sign out?","Your budget stays safe in your account. It will be removed from this device until you sign in again.",async()=>{
-    clearTimeout(pushT);if(SYNC==="saving")await push();await supa.auth.signOut();try{localStorage.removeItem(KEY)}catch(e){}S=DEFAULT();USER=null;setMode(null);GATE="login";SYNC="";sentTo="";render()},"Sign out")}});
+    clearTimeout(pushT);if(SYNC==="saving")await push();await supa.auth.signOut();try{localStorage.removeItem(KEY);localStorage.removeItem(SNAP_KEY);Object.keys(localStorage).filter(k=>k.startsWith(KEY+"-y")).forEach(k=>localStorage.removeItem(k))}catch(e){}S=DEFAULT();USER=null;setMode(null);GATE="login";SYNC="";sentTo="";render()},"Sign out")}});
 addEventListener("online",()=>{if(USER&&/offline|error/.test(SYNC))push()});
 document.addEventListener("visibilitychange",async()=>{
   if(document.visibilityState!=="visible"||!USER||pushT||pushing||GATE!=="app")return;
-  try{const r=await pull(S.year);if(r&&num(r.data._updated)>num(S._updated)&&!view.contains(document.activeElement)){S=fromCloud(r.data);S._owner=USER.id;saveLocal();render()}}catch(e){}});
+  try{const r=await pull(S.year);if(!r||num(r.data._updated)===num(S._cloudSeen)||view.contains(document.activeElement))return;
+    const cloud=fromCloud(r.data);
+    if(num(S._updated)>num(S._cloudSeen)&&!sameBudget(S,cloud))return resolveConflict(cloud);
+    snapshot("Before loading changes from another device");S=cloud;S._owner=USER.id;S._cloudSeen=num(r.data._updated);saveLocal();render()}catch(e){}});
 const themeBtn=document.getElementById("theme");
 const curTheme=()=>document.documentElement.dataset.theme||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");
 const paintTheme=()=>{const d=curTheme()==="dark";themeBtn.innerHTML=`<span class="wide-only">${d?"Light mode":"Dark mode"}</span><span class="narrow-only">${d?"Light":"Dark"}</span>`;themeBtn.setAttribute("aria-label",d?"Switch to light mode":"Switch to dark mode")};
