@@ -17,7 +17,7 @@ S.rules=S.rules||{};
 const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const save=()=>{S._updated=Date.now();saveLocal();queuePush()};
 const today=new Date();
-let M=(today.getFullYear()===S.year)?today.getMonth()+1:S.start;
+let M=(today.getFullYear()===S.year)?today.getMonth()+1:(today.getFullYear()===S.year-1&&today.getMonth()===11)?0:S.start;
 
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const num=v=>Number(v)||0;
@@ -31,7 +31,10 @@ const named=a=>a.filter(x=>x.name&&x.name.trim());
 // ---------- calc (mirrors the spreadsheet formulas)
 const typeOf=c=>named(S.income).some(x=>x.name===c)?"Income":named(S.savings).some(x=>x.name===c)?"Savings":named(S.expenses).some(x=>x.name===c)?"Expense":"Check category";
 const groupOf=c=>(S.expenses.find(x=>x.name===c)||{}).group||"";
-const txIn=(m)=>S.tx.filter(t=>{const d=new Date(t.date+"T00:00");return d.getFullYear()===S.year&&(!m||d.getMonth()+1===m)});
+// m: 1-12 = month of the budget year, 0 = December of the year before, null = the whole budget year
+const txIn=(m)=>S.tx.filter(t=>{const d=new Date(t.date+"T00:00");if(m===0)return d.getFullYear()===S.year-1&&d.getMonth()===11;return d.getFullYear()===S.year&&(m==null||d.getMonth()+1===m)});
+const mName=m=>m===0?`December ${S.year-1}`:MONTHS[m-1];
+const mAbbr=m=>m===0?`Dec ’${String(S.year-1).slice(-2)}`:MAB[m-1];
 const act=(cat,m)=>sum(txIn(m).filter(t=>t.cat===cat).map(t=>t.amount));
 const actType=(ty,m)=>sum(txIn(m).filter(t=>typeOf(t.cat)===ty).map(t=>t.amount));
 const actGroup=(g,m)=>sum(txIn(m).filter(t=>groupOf(t.cat)===g&&typeOf(t.cat)==="Expense").map(t=>t.amount));
@@ -54,12 +57,12 @@ function pie(title,items,extra=""){
   <svg viewBox="0 0 200 200" role="img" aria-label="${esc(title)}">${paths}<text x="100" y="98" text-anchor="middle" font-size="13" fill="var(--mute)" font-weight="700">total</text><text x="100" y="118" text-anchor="middle" font-size="19" font-weight="900" fill="currentColor">${esc($(tot))}</text></svg>
   <ul class="leg">${it.map(x=>`<li><i style="background:${x.c}"></i><span>${esc(x.label)}</span><b>${Math.round(x.value/tot*100)}%</b></li>`).join("")}</ul></div>${extra}</div>`}
 function overspent(){
-  const months=[...Array(12)].map((_,i)=>i+1).filter(m=>txIn(m).some(t=>typeOf(t.cat)==="Expense"));
+  const months=[...Array(13)].map((_,i)=>i).filter(m=>txIn(m).some(t=>typeOf(t.cat)==="Expense"));
   const head=`<div class="ovs"><h3>Overspent by month</h3>`;
   if(!months.length)return head+`<p class="hint">Once you log spending, any category that goes over its budget shows up here, month by month.</p></div>`;
   return head+`<p class="hint">Categories where spending went over the monthly budget.</p>`+months.map(m=>{
     const over=named(S.expenses).map(x=>({n:x.name,b:num(x.budget),o:act(x.name,m)-num(x.budget)})).filter(x=>x.o>.004).sort((a,b)=>b.o-a.o);
-    return `<div class="ovm${m===M?" cur":""}"><b>${MONTHS[m-1]}</b>${over.length?`<span class="ovt neg">${over.length} over · ${esc($(sum(over.map(x=>x.o))))}</span>`:`<span class="ovt pos">All on budget</span>`}
+    return `<div class="ovm${m===M?" cur":""}"><b>${mName(m)}</b>${over.length?`<span class="ovt neg">${over.length} over · ${esc($(sum(over.map(x=>x.o))))}</span>`:`<span class="ovt pos">All on budget</span>`}
       ${over.length?`<ul>${over.map(x=>`<li><span>${esc(x.n)}${x.b?"":` <em>(no budget set)</em>`}</span><b class="neg">+${esc($2(x.o))}</b></li>`).join("")}</ul>`:""}</div>`}).join("")+`</div>`}
 
 const bar=(f,c)=>`<div class="bar"><i style="width:${Math.min(100,Math.max(0,f*100))}%;background:${f>1?"var(--coral)":c}"></i></div>`;
@@ -70,20 +73,20 @@ V.dashboard=()=>{
   const inc=actType("Income",M),exp=actType("Expense",M),sav=actType("Savings",M),left=inc-exp-sav;
   const pI=planInc(),pE=planExp(),pS=planSav();
   const msg=!S.income.some(x=>num(x.amount))&&!S.tx.length?"Welcome! Start on the Setup tab: add your income and a monthly budget for each category.":
-    !inc?`No paychecks logged for ${MONTHS[M-1]} yet — add them on the Transactions tab.`:
-    left>=0?`You're in the green for ${MONTHS[M-1]} — nice work!`:`You've spent more than came in this month. Check the red rows below.`;
+    !inc?`No paychecks logged for ${mName(M)} yet — add them on the Transactions tab.`:
+    left>=0?`You're in the green for ${mName(M)} — nice work!`:`You've spent more than came in this month. Check the red rows below.`;
   const rows=S.groups.map(g=>{const p=planGroup(g),a=actGroup(g,M);return{g,p,a}});
   const tile=(lab,a,p,col)=>`<div class="tile${a<0?" bad":""}" style="--c:${col}"><small>${lab}</small><b>${esc($(a))}</b><small>planned: ${esc($(p))}</small></div>`;
   const room=pI-pE-pS;
   return `<div class="tiles">${tile("Money in",inc,pI,"#6366f1")}${tile("Spent",exp,pE,"#f59e0b")}${tile("Saved",sav,pS,"#a855f7")}${tile("Left over",left,pI-pE-pS,left<0?"var(--neg)":"var(--pos)")}</div>
   <div class="status">${esc(msg)}</div>
   <div class="grid2">
-   <div class="card"><h3>Spending by group · ${MONTHS[M-1]}</h3><p class="hint">Red rows are over budget.</p>
+   <div class="card"><h3>Spending by group · ${mName(M)}</h3><p class="hint">Red rows are over budget.</p>
     <table class="stack"><thead><tr><th>Group</th><th class="n">Planned</th><th class="n">Spent</th><th class="n">Left</th><th>% used</th></tr></thead><tbody>
     ${rows.map(r=>{const f=r.p?r.a/r.p:(r.a>0?1.01:0);return `<tr class="${r.a>r.p?"over":""}"><td><b>${esc(r.g)}</b></td><td class="n">${$(r.p)}</td><td class="n">${$(r.a)}</td><td class="n">${$(r.p-r.a)}</td><td>${bar(f,"var(--teal)")}</td></tr>`}).join("")}
     <tr class="tot"><td>Total</td><td class="n">${$(pE)}</td><td class="n">${$(exp)}</td><td class="n">${$(pE-exp)}</td><td>${pct(pE?exp/pE:0)}</td></tr></tbody></table></div>
    ${pie("Where I PLAN to spend (per month)",rows.map(r=>({label:r.g,value:r.p})),overspent())}
-   ${pie(`Where my money ACTUALLY went in ${MONTHS[M-1]}`,rows.map(r=>({label:r.g,value:r.a})))}
+   ${pie(`Where my money ACTUALLY went in ${mName(M)}`,rows.map(r=>({label:r.g,value:r.a})))}
    ${pie("My paycheck split (plan)",[{label:"Bills & spending",value:pE,c:"#f59e0b"},{label:"Savings & investing",value:pS,c:"#a855f7"},{label:"Extra breathing room",value:Math.max(0,room),c:"#10b981"}])}
   </div>${room<0?`<p class="status" style="color:var(--red)">Your plan spends more than you earn by ${esc($(-room))}/month. Lower a few budgets on the Setup tab.</p>`:""}`};
 
@@ -100,11 +103,11 @@ V.transactions=()=>{
   <div><label for="tamt">Amount</label><input id="tamt" type="number" step="0.01" min="0" inputmode="decimal" required placeholder="0.00"></div>
   <button class="btn">Add</button>
   <div id="tdebtW" class="debtw" hidden><label for="tdebt">Paying off which debt? Its balance goes down by this amount.</label><select id="tdebt">${debtOpts("")}</select></div></form></div>
-  <div class="card"><div class="row"><h2>${MONTHS[M-1]} transactions</h2><input id="tq" style="max-width:260px" placeholder="Search…" value="${esc(filt)}"></div>
+  <div class="card"><div class="row"><h2>${mName(M)} transactions</h2><input id="tq" style="max-width:260px" placeholder="Search…" value="${esc(filt)}"></div>
   ${list.length?`<table class="stack"><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Type</th><th class="n">Amount</th><th></th></tr></thead><tbody>
   ${list.map(t=>{const ty=typeOf(t.cat);return `<tr><td>${esc(new Date(t.date+"T00:00").toLocaleDateString("en-US",{month:"short",day:"numeric"}))}</td><td>${esc(t.desc)}</td><td>${esc(t.cat)}${isDebtCat(t.cat)&&S.debts.some(d=>d.name)?`<select data-tdebt="${esc(t.id)}" class="mini" aria-label="Linked debt">${debtOpts(t.debt)}</select>`:t.debt?`<div class="hint" style="margin:0">→ ${esc(debtName(t.debt))}</div>`:""}</td><td><span class="tag" style="--c:${tc[ty]||"var(--neg)"}">${esc(ty)}</span></td><td class="n">${$2(t.amount)}</td><td><button class="x" data-del="${esc(t.id)}" aria-label="Delete">×</button></td></tr>`}).join("")}
   <tr class="tot"><td colspan="4">Money in ${esc($2(actType("Income",M)))} · Spent ${esc($2(actType("Expense",M)))} · Saved ${esc($2(actType("Savings",M)))}</td><td></td><td></td></tr></tbody></table>`
-  :`<p class="empty">No transactions in ${MONTHS[M-1]} ${S.year} yet.</p>`}</div>`};
+  :`<p class="empty">No transactions in ${mName(M)} ${S.year} yet.</p>`}</div>`};
 
 // ---------- statement import (PDF + CSV), all in the browser
 let IMP=null,impMsg="",impBusy=false;
@@ -290,7 +293,7 @@ function importCard(){
   <td><input type="date" data-ik="${i}.date" value="${esc(r.date)}"></td><td><input data-ik="${i}.desc" value="${esc(r.desc)}"></td>
   <td><input type="number" step="0.01" data-ik="${i}.amount" value="${esc(r.amount)}" style="text-align:right"></td>
   <td><select data-ik="${i}.cat" ${r.on&&!r.cat?'style="border-color:var(--coral)"':""}>${opts(r.cat)}</select></td>
-  <td><small style="color:var(--mute)">${r.dir==="in"?"money in":"money out"}${r.note?` · <b style="color:var(--coral)">${esc(r.note)}</b>`:""}${+r.date.slice(0,4)!==S.year?` · <b style="color:var(--coral)">not ${S.year}</b>`:""}</small></td></tr>`).join("")}</tbody></table></div>
+  <td><small style="color:var(--mute)">${r.dir==="in"?"money in":"money out"}${r.note?` · <b style="color:var(--coral)">${esc(r.note)}</b>`:""}${+r.date.slice(0,4)!==S.year&&!r.date.startsWith(`${S.year-1}-12`)?` · <b style="color:var(--coral)">not ${S.year}</b>`:""}</small></td></tr>`).join("")}</tbody></table></div>
   <div class="row" style="margin:14px 0 0"><span class="hint" style="margin:0">${on.length} selected${miss?` · <b style="color:var(--red)">${miss} still need a category</b>`:""}</span>
   <div class="row" style="margin:0"><button class="btn ghost" data-imp="cancel">Cancel</button><button class="btn" data-imp="add" ${!on.length||miss?"disabled style='opacity:.5'":""}>Add ${on.length} transactions</button></div></div></div>`}
 
@@ -299,7 +302,7 @@ V.monthly=()=>{
   const ti=sum(inc.map(x=>x.amount)),ta=sum(inc.map(x=>act(x.name,M)));
   const eb=sum(ex.map(x=>x.budget)),ea=sum(ex.map(x=>act(x.name,M)));
   const sb=sum(sv.map(x=>x.contrib)),sa=sum(sv.map(x=>act(x.name,M)));
-  return `<div class="card" style="--th:var(--teal)"><h2>${MONTHS[M-1]} summary</h2><p class="hint">Difference: plus (+) is always good.</p>
+  return `<div class="card" style="--th:var(--teal)"><h2>${mName(M)} summary</h2><p class="hint">Difference: plus (+) is always good.</p>
   <table class="stack"><thead><tr><th>Line</th><th class="n">Budgeted</th><th class="n">Actual</th><th class="n">Difference</th></tr></thead><tbody>
   <tr><td>Income</td><td class="n">${$(ti)}</td><td class="n">${$(ta)}</td><td class="n">${sign(ta-ti)}</td></tr>
   <tr><td>Expenses</td><td class="n">${$(eb)}</td><td class="n">${$(ea)}</td><td class="n">${sign(eb-ea)}</td></tr>
@@ -326,26 +329,26 @@ V.annual=()=>{
     return `<tr class="sec-h" style="--c:${col}"><td colspan="5">${label}</td></tr>${n.map(x=>{const a=act(x.name,M),t=sum(ms.map(m=>act(x.name,m))),b=num(x[bud])*T;
       return `<tr class="sec" style="--c:${col}"><td>${esc(x.name)}</td><td class="n${bud==="budget"&&a>num(x.budget)&&a>0?" neg":""}">${$(a)}</td><td class="n"><b>${$(t)}</b></td><td class="n">${$(b)}</td><td class="n">${sign(good==="under"?b-t:t-b)}</td></tr>`}).join("")}
     <tr class="tot sec-t" style="--c:${col}"><td>Total ${label.toLowerCase()}</td><td class="n">${$(mt)}</td><td class="n">${$(yt)}</td><td class="n">${$(yb)}</td><td class="n">${$(good==="under"?yb-yt:yt-yb)}</td></tr>`};
-  const compact=`<div class="c12"><p class="hint">Showing ${MONTHS[M-1]} plus the year so far. Pick another month at the top, or use a wider screen to see all 12 months side by side.</p>
-    <table class="stack ann"><thead><tr><th></th><th class="n">${MAB[M-1]}</th><th class="n">Year total</th><th class="n">Budget</th><th class="n">Variance</th></tr></thead><tbody>
+  const compact=`<div class="c12"><p class="hint">Showing ${mName(M)} plus the year so far. Pick another month at the top, or use a wider screen to see all 12 months side by side.</p>
+    <table class="stack ann"><thead><tr><th></th><th class="n">${mAbbr(M)}</th><th class="n">Year total</th><th class="n">Budget</th><th class="n">Variance</th></tr></thead><tbody>
     ${csec("Income",S.income,"amount","over","#6366f1")}${csec("Expenses",S.expenses,"budget","under","#f59e0b")}${csec("Savings",S.savings,"contrib","over","#a855f7")}
-    <tr class="tot"><td>Net left over</td><td class="n">${sign(left[M-1])}</td><td class="n">${sign(sum(left))}</td><td></td><td></td></tr></tbody></table></div>`;
+    <tr class="tot"><td>Net left over</td><td class="n">${sign((M?left[M-1]:actType("Income",0)-actType("Expense",0)-actType("Savings",0)))}</td><td class="n">${sign(sum(left))}</td><td></td><td></td></tr></tbody></table></div>`;
   return `<div class="card"><h2>${S.year} at a glance</h2><p class="hint">Budget column covers the months you track (${MONTHS[S.start-1]}–December). Red month cells = over that category's monthly budget.</p>
   ${compact}<div class="scroll g12"><table class="grid12" style="min-width:940px"><thead><tr><th></th>${MAB.map(m=>`<th class="n">${m}</th>`).join("")}<th class="n">Total</th><th class="n">Budget</th><th class="n">Variance</th></tr></thead><tbody>
   ${sec("Income",S.income,"amount","over","#6366f1")}${sec("Expenses",S.expenses,"budget","under","#f59e0b")}${sec("Savings",S.savings,"contrib","over","#a855f7")}
   <tr class="tot" style="--x:0"><td>Net left over</td>${left.map(v=>`<td class="n">${sign(v)}</td>`).join("")}<td class="n">${sign(sum(left))}</td><td></td><td></td></tr></tbody></table></div></div>
-  <div class="grid2">${pie("Year-to-date spending by group",S.groups.map(g=>({label:g,value:actGroup(g,0)})))}${pie("Year plan by group (monthly × months tracked)",S.groups.map(g=>({label:g,value:planGroup(g)*T})))}</div>`};
+  <div class="grid2">${pie("Year-to-date spending by group",S.groups.map(g=>({label:g,value:actGroup(g,null)})))}${pie("Year plan by group (monthly × months tracked)",S.groups.map(g=>({label:g,value:planGroup(g)*T})))}</div>`};
 
 V.savings=()=>{
   const now=today.getFullYear()>S.year?12:today.getFullYear()<S.year?0:today.getMonth()+1;
   const done=Math.max(0,Math.min(12,now)-S.start+1);
   const rows=named(S.savings).map(x=>{let b=num(x.balance);const r=num(x.ret)/100,c=num(x.contrib),p=[];
     for(let m=1;m<=12;m++){if(m<S.start){p.push(null);continue}b=b*(1+r/12)+c;p.push(b)}
-    const actual=sum(txIn(0).filter(t=>t.cat===x.name).map(t=>t.amount)),plan=c*done;
+    const actual=sum(txIn(null).filter(t=>t.cat===x.name).map(t=>t.amount)),plan=c*done;
     return{x,p,end:p[11],actual,plan,est:num(x.balance)+actual}});
   const T=k=>sum(rows.map(r=>r[k]));
   return `<div class="card" style="--th:var(--lav)"><h2>Savings & investment tracker</h2><p class="hint">Projected month-end balance = last month × (1 + yearly return ÷ 12) + monthly deposit. Change balances and deposits on the Setup tab.</p>
-  ${rows.length?`<div class="c12"><p class="hint">Showing ${MONTHS[M-1]}. Pick another month at the top, or use a wider screen to see all 12 months.</p><table class="stack"><thead><tr><th>Account</th><th class="n">Start</th><th class="n">End of ${MAB[M-1]}</th><th class="n">Year-end</th></tr></thead><tbody>
+  ${rows.length?`<div class="c12"><p class="hint">Showing ${mName(M)}. Pick another month at the top, or use a wider screen to see all 12 months.</p><table class="stack"><thead><tr><th>Account</th><th class="n">Start</th><th class="n">End of ${mAbbr(M)}</th><th class="n">Year-end</th></tr></thead><tbody>
   ${rows.map(r=>`<tr><td>${esc(r.x.name)}</td><td class="n">${$(r.x.balance)}</td><td class="n">${r.p[M-1]==null?"–":$(r.p[M-1])}</td><td class="n">${$(r.end)}</td></tr>`).join("")}
   <tr class="tot"><td>Total</td><td class="n">${$(sum(S.savings.map(x=>x.balance)))}</td><td class="n">${M<S.start?"–":$(sum(rows.map(r=>r.p[M-1])))}</td><td class="n">${$(T("end"))}</td></tr></tbody></table></div>
   <div class="scroll g12"><table class="grid12" style="min-width:900px"><thead><tr><th>Account</th><th class="n">Start</th>${MAB.map(m=>`<th class="n">${m}</th>`).join("")}</tr></thead><tbody>
@@ -363,10 +366,10 @@ function dataCard(){return `<div class="card"><h3>Your data</h3><p class="hint">
   <button class="btn ghost" id="cp">Copy backup text</button><button class="btn ghost" id="reset" style="color:var(--red)">Clear everything</button></div><p id="dmsg" class="hint"></p></div>`}
 // ---------- render + events
 const view=document.getElementById("view"),msel=document.getElementById("month");
-msel.innerHTML=MONTHS.map((m,i)=>`<option value="${i+1}">${m}</option>`).join("");
+const fillMonths=()=>{if(msel.dataset.y==String(S.year))return;msel.dataset.y=S.year;msel.innerHTML=`<option value="0">December ${S.year-1}</option>`+MONTHS.map((m,i)=>`<option value="${i+1}">${m} ${S.year}</option>`).join("")};fillMonths();
 const cur=()=>{const h=location.hash.slice(1);return V[h]?h:"dashboard"};
 function render(){
-  document.getElementById("yr").textContent=S.year;msel.value=M;
+  document.getElementById("yr").textContent=S.year;fillMonths();msel.value=M;
   document.body.classList.toggle("locked",GATE!=="app");showSync();
   if(GATE!=="app"){view.innerHTML=GATE==="boot"?`<p class="empty">Loading your budget…</p>`:V.login();return}
   const c=cur();document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.getAttribute("href")==="#"+c));
@@ -400,8 +403,8 @@ view.addEventListener("click",e=>{const b=e.target.closest("button,[data-add]");
     else if(a==="cancel")IMP=null;
     else if(a==="add"){const add=IMP.rows.filter(r=>r.on&&r.cat&&r.date&&num(r.amount)>0);
       add.forEach((r,i)=>{S.tx.push({id:Date.now().toString(36)+i+Math.random().toString(36).slice(2,5),date:r.date,desc:maskNums(r.desc),cat:r.cat,amount:Math.abs(num(r.amount)),...(isDebtCat(r.cat)&&matchDebt(r.desc)?{debt:matchDebt(r.desc)}:{})});const k=keyOf(r.desc);if(k)S.rules[k]=r.cat});
-      const ms={};add.forEach(r=>{if(+r.date.slice(0,4)===S.year){const m=+r.date.slice(5,7);ms[m]=(ms[m]||0)+1}});
-      const top=Object.keys(ms).sort((x,y)=>ms[y]-ms[x])[0];if(top)M=+top;
+      const ms={};add.forEach(r=>{const y=+r.date.slice(0,4),mo=+r.date.slice(5,7);const m=y===S.year?mo:(y===S.year-1&&mo===12)?0:null;if(m!=null)ms[m]=(ms[m]||0)+1});
+      const top=Object.keys(ms).sort((x,y)=>ms[y]-ms[x])[0];if(top!=null)M=+top;
       impMsg=`Added ${add.length} transactions.`;IMP=null;save()}
     render();return}
   if(b.dataset.del){S.tx=S.tx.filter(t=>t.id!==b.dataset.del);save();render()}
